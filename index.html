@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fahrtenbuch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f2f2ef);--mute:light-dark(#5b5b58,#a9a9a4);--plane:light-dark(#d8d8d4,#2a2a28);--line:light-dark(#bdbdb8,#3d3d3a);--yel:#ffe600;--err:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:760px;margin:0 auto;padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;padding-top:20px;padding-bottom:12px;flex-wrap:wrap}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:700}
+h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.sub{color:var(--mute);font-size:14px}
+.plane{background:var(--plane);margin:0 -16px;padding:20px 16px}
+@media(min-width:792px){.plane{margin:0;border-radius:4px}}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+label.full{grid-column:1/-1}
+input,select{font:inherit;font-size:16px;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.calc{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);padding-top:10px}
+.calc b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:700;min-height:48px;padding:0 18px;border-radius:4px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--yel);border-color:#111;color:#111}
+button.del{border-color:var(--err);color:var(--err)}
+.row{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+.row button{flex:1 1 140px}
+.msg{grid-column:1/-1;min-height:1.4em;font-size:14px;margin:0}
+.msg.e{color:var(--err)}
+section{margin:28px 0}
+.mhead{display:flex;gap:12px;align-items:end;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px}
+.mhead label{flex:0 1 200px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{border-top:2px solid var(--ink);padding-top:6px}
+.stat b{display:block;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums}
+.stat span{font-size:14px;color:var(--mute)}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--line)}
+li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;width:100%;padding:12px 4px;cursor:pointer;min-height:56px;align-items:center}
+li button:focus-visible{outline:3px solid var(--ink)}
+li .d{font-weight:700;font-variant-numeric:tabular-nums}
+li .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:14px}
+li .k{font-weight:700;font-variant-numeric:tabular-nums;text-align:end}
+li .r{grid-column:2/4;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+li.on{background:color-mix(in srgb,var(--yel) 35%,transparent)}
+.empty{color:var(--mute);padding:16px 0}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#pdfmsg{margin-top:8px}
+footer{max-width:760px;margin:0 auto 40px;padding:0 16px;font-size:13px;color:var(--mute)}
+@media(max-width:420px){form,.set{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Fahrtenbuch</h1>
+    <div class="sub">Dienstliche Fahrten</div>
+  </div>
+  <div class="sub" id="sync">Offline-fähig</div>
+</header>
+<main>
+  <div class="plane">
+    <h2 id="ftitle">Neue Fahrt</h2>
+    <form id="f" novalidate>
+      <label class="full">Datum
+        <input type="date" id="date" required>
+      </label>
+      <label>Anfangs-km
+        <input type="number" id="start" inputmode="numeric" min="0" step="1" placeholder="z. B. 45210" required>
+      </label>
+      <label>End-km
+        <input type="number" id="end" inputmode="numeric" min="0" step="1" placeholder="z. B. 45288" required>
+      </label>
+      <div class="calc"><span>Gefahrene km</span><b id="driven">–</b></div>
+      <label class="full">Ziel / Route
+        <input type="text" id="dest" placeholder="z. B. Kunde Müller, Köln" autocomplete="off">
+      </label>
+      <label class="full">Zweck der Fahrt
+        <input type="text" id="purpose" placeholder="z. B. Kundentermin" autocomplete="off">
+      </label>
+      <p class="msg" id="fmsg" role="status"></p>
+      <div class="row">
+        <button type="submit" class="go" id="save">Fahrt speichern</button>
+        <button type="button" id="cancel" hidden>Abbrechen</button>
+        <button type="button" class="del" id="del" hidden>Löschen</button>
+      </div>
+    </form>
+  </div>
+
+  <section>
+    <div class="mhead">
+      <h2 style="margin:0">Monatsübersicht</h2>
+      <label>Monat
+        <input type="month" id="month">
+      </label>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="skm">0</b><span>km dienstlich</span></div>
+      <div class="stat"><b id="sn">0</b><span>Fahrten</span></div>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <button type="button" class="go" id="pdf">PDF senden</button>
+      <button type="button" id="pdfsave">PDF speichern</button>
+    </div>
+    <p class="msg" id="pdfmsg" role="status"></p>
+    <ul id="list"></ul>
+    <p class="note">Tippe auf eine Fahrt, um sie zu ändern oder zu löschen.</p>
+  </section>
+
+  <details>
+    <summary>Angaben für den Bericht</summary>
+    <div class="set">
+      <label>Name
+        <input type="text" id="sname" autocomplete="name">
+      </label>
+      <label>Kennzeichen
+        <input type="text" id="splate" placeholder="z. B. K-AB 123" autocomplete="off">
+      </label>
+      <label>Fahrzeug
+        <input type="text" id="scar" placeholder="z. B. VW Golf" autocomplete="off">
+      </label>
+      <label>Kilometersatz in € (optional)
+        <input type="number" id="srate" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 0,30">
+      </label>
+    </div>
+    <p class="note">Diese Angaben erscheinen oben im PDF. Mit Kilometersatz wird der Betrag ausgerechnet.</p>
+  </details>
+  <details>
+    <summary>Datensicherung</summary>
+    <div class="row" style="margin-top:8px">
+      <button type="button" id="bak">Sicherung erstellen</button>
+      <button type="button" id="restore">Sicherung laden</button>
+      <input type="file" id="restfile" accept=".json,application/json" hidden>
+    </div>
+    <p class="msg" id="bakmsg" role="status"></p>
+    <p class="note">Deine Fahrten liegen nur auf diesem Handy. Erstelle ab und zu eine Sicherung, z. B. bevor du Browserdaten löschst. Mit „Sicherung laden“ kannst du auch Fahrten aus der Claude-Version übernehmen; vorhandene Fahrten bleiben erhalten.</p>
+  </details>
+</main>
+<footer>Funktioniert ohne Internet. Deine Fahrten bleiben nur auf diesem Gerät gespeichert.</footer>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const LS='fahrtenbuch-v1';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const nf=new Intl.NumberFormat('de-DE');
+const ef=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const monthName=m=>{const[y,mm]=m.split('-');return MON[+mm-1]+' '+y};
+
+let trips={}; // id -> {date,start,end,dest,purpose,ts}
+let settings={name:'',plate:'',car:'',rate:''};
+let editing=null, db=null, uid=null, tripsCol=null, profRef=null, loaded=false;
+
+function readLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){trips=j.trips||{};settings=Object.assign(settings,j.settings||{})}}catch(e){}}
+function writeLocal(){try{localStorage.setItem(LS,JSON.stringify({trips,settings}))}catch(e){}}
+
+function sorted(){return Object.entries(trips).map(([id,t])=>({id,...t})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start-b.start))}
+function lastEnd(){const s=sorted();return s.length?s[s.length-1].end:''}
+
+function updDriven(){
+  const s=parseFloat($('start').value),e=parseFloat($('end').value);
+  const el=$('driven');
+  if(isNaN(s)||isNaN(e)){el.textContent='–';return}
+  el.textContent=e>=s?nf.format(e-s)+' km':'?';
+}
+
+function resetForm(){
+  editing=null;
+  $('ftitle').textContent='Neue Fahrt';
+  $('save').textContent='Fahrt speichern';
+  $('cancel').hidden=true;$('del').hidden=true;$('del').textContent='Löschen';delArmed=false;
+  $('date').value=today();
+  const le=lastEnd();
+  $('start').value=le===''?'':le;
+  $('end').value='';$('dest').value='';$('purpose').value='';
+  updDriven();render();
+}
+
+function render(){
+  const m=$('month').value;
+  const rows=sorted().filter(t=>t.date.startsWith(m));
+  const km=rows.reduce((a,t)=>a+(t.end-t.start),0);
+  $('skm').textContent=nf.format(km);
+  $('sn').textContent=rows.length;
+  const ul=$('list');ul.textContent='';
+  if(!rows.length){const p=document.createElement('li');p.className='empty';p.textContent='Keine Fahrten in '+monthName(m)+'.';ul.append(p);return}
+  for(const t of rows.slice().reverse()){
+    const li=document.createElement('li');if(t.id===editing)li.className='on';
+    const b=document.createElement('button');b.type='button';
+    const mk=(c,txt)=>{const s=document.createElement('span');s.className=c;s.textContent=txt;b.append(s)};
+    mk('d',fmtD(t.date).slice(0,6));
+    mk('t',[t.dest,t.purpose].filter(Boolean).join(' · ')||'Ohne Angabe');
+    mk('k',nf.format(t.end-t.start)+' km');
+    mk('r',nf.format(t.start)+' → '+nf.format(t.end));
+    b.addEventListener('click',()=>startEdit(t.id));
+    li.append(b);ul.append(li);
+  }
+}
+
+function startEdit(id){
+  const t=trips[id];if(!t)return;
+  editing=id;
+  $('ftitle').textContent='Fahrt ändern';
+  $('save').textContent='Änderung speichern';
+  $('cancel').hidden=false;$('del').hidden=false;$('del').textContent='Löschen';delArmed=false;
+  $('date').value=t.date;$('start').value=t.start;$('end').value=t.end;
+  $('dest').value=t.dest||'';$('purpose').value=t.purpose||'';
+  $('fmsg').textContent='';updDriven();render();
+  window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+
+function msg(id,text,err){const el=$(id);el.textContent=text;el.className='msg'+(err?' e':'')}
+
+async function persistTrip(id,t){
+  writeLocal();
+  if(tripsCol){try{await tripsCol.doc(id).set(t)}catch(e){msg('fmsg','Gespeichert auf diesem Gerät, aber nicht online ('+(e.code||'Fehler')+').',true)}}
+}
+async function removeTrip(id){
+  writeLocal();
+  if(tripsCol){try{await tripsCol.doc(id).delete()}catch(e){msg('fmsg','Löschen online fehlgeschlagen ('+(e.code||'Fehler')+').',true)}}
+}
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const date=$('date').value,start=parseFloat($('start').value),end=parseFloat($('end').value);
+  if(!date)return msg('fmsg','Bitte ein Datum wählen.',true);
+  if(isNaN(start)||isNaN(end))return msg('fmsg','Bitte Anfangs- und End-km eintragen.',true);
+  if(end<start)return msg('fmsg','End-km muss größer sein als Anfangs-km.',true);
+  const t={date,start,end,dest:$('dest').value.trim(),purpose:$('purpose').value.trim(),ts:Date.now()};
+  const id=editing||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const wasEdit=!!editing;
+  trips[id]=t;
+  $('month').value=date.slice(0,7);
+  resetForm();
+  msg('fmsg',(wasEdit?'Geändert: ':'Gespeichert: ')+fmtD(date)+', '+nf.format(end-start)+' km');
+  await persistTrip(id,t);
+});
+$('cancel').addEventListener('click',()=>{resetForm();msg('fmsg','')});
+let delArmed=false;
+$('del').addEventListener('click',async()=>{
+  if(!editing)return;
+  if(!delArmed){delArmed=true;$('del').textContent='Wirklich löschen?';return}
+  const id=editing;delete trips[id];resetForm();msg('fmsg','Fahrt gelöscht.');
+  await removeTrip(id);
+});
+['start','end'].forEach(i=>$(i).addEventListener('input',updDriven));
+$('month').addEventListener('change',()=>{if(!$('month').value)$('month').value=today().slice(0,7);render();msg('pdfmsg','')});
+
+// Einstellungen
+const SF={sname:'name',splate:'plate',scar:'car',srate:'rate'};
+function fillSettings(){for(const[i,k]of Object.entries(SF))if(document.activeElement!==$(i))$(i).value=settings[k]||''}
+let setTimer=null;
+for(const[i,k]of Object.entries(SF))$(i).addEventListener('input',()=>{
+  settings[k]=$(i).value;writeLocal();
+  clearTimeout(setTimer);
+  setTimer=setTimeout(async()=>{if(profRef){try{await profRef.set({...settings})}catch(e){}}},800);
+});
+
+// PDF
+async function makePdf(){
+  if(!window.jspdf||!window.jspdf.jsPDF)throw new Error('PDF-Bibliothek nicht geladen. Bitte Internetverbindung prüfen.');
+  const {jsPDF}=window.jspdf;
+  const m=$('month').value;
+  const rows=sorted().filter(t=>t.date.startsWith(m));
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=doc.internal.pageSize.getWidth();
+  doc.setFont('helvetica','bold');doc.setFontSize(18);
+  doc.text('Fahrtenbuch – Dienstfahrten',14,20);
+  doc.setFontSize(12);doc.text(monthName(m),W-14,20,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  let y=28;
+  const info=[['Name',settings.name],['Kennzeichen',settings.plate],['Fahrzeug',settings.car]].filter(x=>x[1]);
+  for(const[k,v]of info){doc.text(k+': '+v,14,y);y+=5}
+  const km=rows.reduce((a,t)=>a+(t.end-t.start),0);
+  const body=rows.map(t=>[fmtD(t.date),nf.format(t.start),nf.format(t.end),nf.format(t.end-t.start),t.dest||'',t.purpose||'']);
+  doc.autoTable({
+    startY:y+2,
+    head:[['Datum','Anfangs-km','End-km','Gefahren','Ziel / Route','Zweck']],
+    body:body.length?body:[['','','','','Keine Fahrten in diesem Monat','']],
+    foot:[['Summe','','',nf.format(km)+' km','',rows.length+(rows.length===1?' Fahrt':' Fahrten')]],
+    styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[216,216,212],textColor:[17,17,17],fontStyle:'bold'},
+    footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},
+    columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}},
+    margin:{left:14,right:14}
+  });
+  y=doc.lastAutoTable.finalY+10;
+  doc.setFontSize(11);doc.setFont('helvetica','bold');
+  doc.text('Dienstlich gefahren: '+nf.format(km)+' km',14,y);
+  const rate=parseFloat(String(settings.rate).replace(',','.'));
+  if(rate>0){y+=6;doc.text('Kilometergeld ('+ef.format(rate)+'/km): '+ef.format(km*rate),14,y)}
+  y+=22;
+  if(y>275){doc.addPage();y=40}
+  doc.setFont('helvetica','normal');doc.setFontSize(9);
+  doc.line(14,y,84,y);doc.line(W-84,y,W-14,y);
+  doc.text('Datum',14,y+5);doc.text('Unterschrift',W-84,y+5);
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,290)}
+  return {blob:doc.output('blob'),name:'Fahrtenbuch_'+m+(settings.name?'_'+settings.name.replace(/[^\wäöüÄÖÜß-]+/g,'_'):'')+'.pdf'};
+}
+async function sendPdf(share){
+  msg('pdfmsg','PDF wird erstellt …');
+  let f;
+  try{f=await makePdf()}catch(e){return msg('pdfmsg',e.message,true)}
+  const file=new File([f.blob],f.name,{type:'application/pdf'});
+  if(share&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'Fahrtenbuch '+monthName($('month').value),text:'Fahrtenbuch '+monthName($('month').value)});msg('pdfmsg','PDF geteilt.');return}
+    catch(e){if(e.name==='AbortError')return msg('pdfmsg','Senden abgebrochen.')}
+  }
+  const u=URL.createObjectURL(f.blob),a=document.createElement('a');
+  a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),30000);
+  msg('pdfmsg',(share?'Teilen geht hier nicht, daher gespeichert: ':'Gespeichert: ')+f.name+' (unter „Downloads“).');
+}
+$('pdf').addEventListener('click',()=>sendPdf(true));
+$('pdfsave').addEventListener('click',()=>sendPdf(false));
+
+// Datensicherung
+$('bak').addEventListener('click',async()=>{
+  const name='Fahrtenbuch_Sicherung_'+today()+'.json';
+  const blob=new Blob([JSON.stringify({app:'fahrtenbuch',v:1,trips,settings},null,1)],{type:'application/json'});
+  const file=new File([blob],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return msg('bakmsg','Sicherung geteilt.')}catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  msg('bakmsg','Sicherung gespeichert: '+name);
+});
+$('restore').addEventListener('click',()=>$('restfile').click());
+$('restfile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());
+    if(!j||typeof j.trips!=='object')throw 0;
+    let n=0;
+    for(const[id,t]of Object.entries(j.trips)){
+      if(!t||!/^\d{4}-\d\d-\d\d$/.test(t.date)||isNaN(+t.start)||isNaN(+t.end))continue;
+      if(!trips[id])n++;
+      trips[id]={date:t.date,start:+t.start,end:+t.end,dest:String(t.dest||''),purpose:String(t.purpose||''),ts:+t.ts||Date.now()};
+    }
+    if(j.settings)for(const k of['name','plate','car','rate'])if(!settings[k]&&j.settings[k])settings[k]=String(j.settings[k]);
+    writeLocal();fillSettings();resetForm();
+    msg('bakmsg',n+' Fahrten übernommen.');
+  }catch(err){msg('bakmsg','Die Datei ist keine gültige Fahrtenbuch-Sicherung.',true)}
+});
+
+// Start
+readLocal();
+$('month').value=today().slice(0,7);
+fillSettings();resetForm();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
