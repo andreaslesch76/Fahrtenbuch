@@ -81,6 +81,8 @@
   <section>
     <h2>Für die Lohnabrechnung</h2>
     <div class="tw"><table id="byemp"></table></div>
+    <p class="msg" id="empmsg" role="status"></p>
+    <p class="note">„Senden“ erstellt den Monatsbericht des Mitarbeiters als PDF und öffnet dein Mailprogramm zum Versand an den Steuerberater.</p>
   </section>
 
   <section>
@@ -93,6 +95,17 @@
     <div class="tw"><table id="all"></table></div>
   </section>
 
+  <details id="setbox">
+    <summary>Einstellungen</summary>
+    <div class="grid2" style="margin-top:8px">
+      <label>E-Mail Steuerberater / Lohnbüro
+        <input type="email" id="taxmail" autocomplete="off" placeholder="z. B. lohn@steuerbuero.de">
+      </label>
+      <label>Firmenname im Bericht
+        <input type="text" id="firm" autocomplete="organization" placeholder="z. B. Montagebau Lesch">
+      </label>
+    </div>
+  </details>
   <details>
     <summary>Eingelesene Berichte verwalten</summary>
     <ul id="reports"></ul>
@@ -113,13 +126,16 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const fmtD=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
 const hf=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
 const fh=h=>hf.format(h);
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const monthName=m=>{const[y,mm]=m.split('-');return MON[+mm-1]+' '+y};
 const msg=(id,t,e)=>{const el=$(id);el.textContent=t;el.className='msg'+(e?' e':'')};
 
 let reports={}; // "Name|YYYY-MM" -> {employee,month,created,entries:[]}
 try{reports=JSON.parse(localStorage.getItem(LS)||'{}').reports||{}}catch(e){}
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports}))}catch(e){}};
+let cfg={taxmail:'',firm:''};
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LS)||'{}').cfg||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports,cfg}))}catch(e){}};
 
 let online={}; // Monat -> Zeilen aus der Datenbank
 let notes=[];
@@ -164,7 +180,16 @@ function render(){
   $('sh').textContent=fh(total);
   $('sm').textContent=new Set(list.map(e=>e.emp)).size;
   $('ss').textContent=new Set(list.map(e=>e.site)).size;
-  table($('byemp'),['Mitarbeiter','Tage','Stunden'],empBody(list),list.length?['Summe','',fh(total)]:null,[1,2]);
+  table($('byemp'),['Mitarbeiter','Tage','Stunden',''],empBody(list).map(r=>[...r,'']),list.length?['Summe','',fh(total),'']:null,[1,2]);
+  $('byemp').querySelectorAll('tbody tr').forEach(tr=>{
+    const name=tr.cells[0].textContent;if(!tr.cells[3])return;
+    const c=tr.cells[3];c.style.textAlign='right';c.style.whiteSpace='nowrap';
+    const b=document.createElement('button');b.type='button';b.className='go';b.textContent='Senden';b.style.minHeight='40px';
+    b.onclick=()=>empReport(name,true);
+    const d=document.createElement('button');d.type='button';d.textContent='PDF';d.style.cssText='min-height:40px;margin-left:6px';
+    d.onclick=()=>empReport(name,false);
+    c.append(b,d);
+  });
   table($('bysite'),['Baustelle / Mitarbeiter','Tätigkeiten','Stunden'],siteBody(list),list.length?['Summe','',fh(total)]:null,[2]);
   table($('all'),['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.'],
     list.map(e=>[fmtD(e.date).slice(0,6),e.emp,e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',fh(e.hours)]),null,[5]);
@@ -202,6 +227,52 @@ $('impfile').onchange=async ev=>{
 $('month').onchange=()=>{if(!$('month').value)$('month').value=today().slice(0,7);render();if(Cloud.user&&!online[$('month').value])load([$('month').value])};
 
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+function empPdf(name,m){
+  const list=rows(m).filter(e=>e.emp===name), total=sum(list);
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
+  const st={styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},margin:{left:14,right:14}};
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Stundennachweis',14,20);
+  doc.setFontSize(12);doc.text(monthName(m),W-14,20,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  let y=28;if(cfg.firm){doc.text('Firma: '+cfg.firm,14,y);y+=5}
+  doc.text('Mitarbeiter: '+name,14,y);y+=5;
+  const days=new Set(list.map(e=>e.date)).size;
+  doc.autoTable({...st,startY:y+2,head:[['Datum','Baustelle','Tätigkeit','Zeit','Pause','Std.']],
+    body:list.map(e=>[WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date),e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',e.pause?String(e.pause):'',fh(e.hours)]),
+    foot:[['Summe','','',days+(days===1?' Tag':' Tage'),'',fh(total)]],
+    columnStyles:{0:{cellWidth:28},3:{cellWidth:22},4:{halign:'right',cellWidth:14},5:{halign:'right',cellWidth:14}}});
+  y=doc.lastAutoTable.finalY+8;doc.setFont('helvetica','bold');doc.setFontSize(11);
+  doc.text('Arbeitsstunden gesamt: '+fh(total)+' Std. an '+days+(days===1?' Tag':' Tagen'),14,y);
+  y+=24;if(y>275){doc.addPage();y=40}
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.line(14,y,84,y);doc.line(W-84,y,W-14,y);
+  doc.text('Datum, Unterschrift Arbeitgeber',14,y+5);doc.text('Unterschrift Mitarbeiter',W-84,y+5);
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,290)}
+  return {blob:doc.output('blob'),total,days};
+}
+async function empReport(name,share){
+  if(!window.jspdf)return msg('empmsg','PDF-Bibliothek nicht geladen.',true);
+  const m=$('month').value;
+  const r=empPdf(name,m);
+  const fname='Stunden_'+m+'_'+name.replace(/[^\wäöüÄÖÜß-]+/g,'_')+'.pdf';
+  if(!share){download(r.blob,fname);return msg('empmsg','Gespeichert: '+fname)}
+  const to=cfg.taxmail;
+  if(!to){$('setbox').open=true;$('taxmail').focus();return msg('empmsg','Bitte zuerst unten bei Einstellungen die E-Mail des Steuerberaters eintragen.',true)}
+  const subj='Stundennachweis '+monthName(m)+' – '+name;
+  const body='Sehr geehrte Damen und Herren,\n\nanbei der Stundennachweis von '+name+' für '+monthName(m)+': '+fh(r.total)+' Stunden an '+r.days+' Tagen.\n\nMit freundlichen Grüßen\n'+(cfg.firm||'');
+  const file=new File([r.blob],fname,{type:'application/pdf'});
+  try{await navigator.clipboard.writeText(to)}catch(e){}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:subj,text:'An: '+to+'\n\n'+body});return msg('empmsg','Bericht von '+name+' geteilt. Empfänger: '+to+' (Adresse ist kopiert, falls du sie einfügen musst).')}
+    catch(e){if(e.name==='AbortError')return msg('empmsg','Senden abgebrochen.')}
+  }
+  download(r.blob,fname);
+  msg('empmsg','PDF gespeichert ('+fname+'). Hänge es an die Mail an, die sich jetzt öffnet.');
+  location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);
+}
+for(const k of['taxmail','firm']){$(k).value=cfg[k]||'';$(k).addEventListener('input',()=>{cfg[k]=$(k).value.trim();save()})}
+
 $('csv').onclick=()=>{
   const m=$('month').value,list=rows(m);
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
@@ -234,7 +305,6 @@ $('pdf').onclick=()=>{
 
 // ---------- Online
 const tf=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
-const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 const nextMonth=m=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,mm,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 async function load(ms){
   if(!Cloud.user)return;
