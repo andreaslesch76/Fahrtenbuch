@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stundenkonto</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Stundenkonto</h1>
+    <div class="sub" id="who">Arbeitsstunden erfassen</div>
+  </div>
+  <div class="sub" id="sync" role="status">Offline-fähig</div>
+</header>
+<main>
+  <div class="banner" id="remind" hidden>
+    <span id="remindtxt"></span>
+    <button type="button" id="remindbtn">Jetzt senden</button>
+  </div>
+
+  <div class="plane">
+    <div class="calhead">
+      <button type="button" class="icon" id="prev" aria-label="Vorheriger Monat">‹</button>
+      <b id="calmonth"></b>
+      <button type="button" class="icon" id="next" aria-label="Nächster Monat">›</button>
+    </div>
+    <div class="cal" id="cal" role="grid" aria-label="Kalender"></div>
+  </div>
+
+  <section>
+    <h2 id="daytitle"></h2>
+    <ul id="daylist"></ul>
+    <h3>Notizen</h3>
+    <ul id="notelist"></ul>
+    <form id="nf" novalidate style="margin-top:8px">
+      <label class="full">Notiz an den Chef
+        <textarea id="ntext" rows="2" placeholder="z. B. Für morgen brauchen wir noch Nägel und Schrauben 4×40"></textarea>
+      </label>
+      <p class="msg" id="nmsg" role="status"></p>
+      <div class="row">
+        <button type="submit" id="nsave">Notiz speichern</button>
+        <button type="button" id="ncancel" hidden>Abbrechen</button>
+        <button type="button" class="del" id="ndel" hidden>Löschen</button>
+      </div>
+    </form>
+    <div class="plane" style="margin-top:12px">
+      <h2 id="ftitle">Stunden eintragen</h2>
+      <form id="f" novalidate>
+        <label class="full">Baustelle
+          <input type="text" id="site" list="sites" placeholder="z. B. Neubau Müller, Köln" autocomplete="off">
+          <datalist id="sites"></datalist>
+        </label>
+        <label class="full">Tätigkeit
+          <input type="text" id="task" list="tasks" placeholder="z. B. Trockenbau Wände EG" autocomplete="off">
+          <datalist id="tasks"></datalist>
+        </label>
+        <div class="grid3">
+          <label>Von
+            <input type="time" id="from" step="300">
+          </label>
+          <label>Bis
+            <input type="time" id="to" step="300">
+          </label>
+          <label>Pause (Min.)
+            <input type="number" id="pause" inputmode="numeric" min="0" step="5" value="30">
+          </label>
+        </div>
+        <label class="full">Arbeitsstunden
+          <input type="number" id="hours" inputmode="decimal" min="0" max="24" step="0.25" placeholder="z. B. 8 oder 7,5">
+        </label>
+        <p class="msg" id="fmsg" role="status"></p>
+        <div class="row">
+          <button type="submit" class="go" id="save">Speichern</button>
+          <button type="button" id="cancel" hidden>Abbrechen</button>
+          <button type="button" class="del" id="del" hidden>Löschen</button>
+        </div>
+      </form>
+      <p class="note">Von/Bis und Pause rechnen die Stunden aus. Du kannst die Stunden auch direkt eintragen. Mehrere Baustellen am Tag: einfach mehrmals speichern.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="mtitle">Monat</h2>
+    <div class="stats">
+      <div class="stat"><b id="sh">0</b><span>Stunden</span></div>
+      <div class="stat"><b id="sd">0</b><span>Arbeitstage</span></div>
+      <div class="stat"><b id="ss">0</b><span>Baustellen</span></div>
+    </div>
+    <div class="tw"><table id="bysite"></table></div>
+    <div class="row" style="margin-top:16px">
+      <button type="button" class="go" id="send">Monatsbericht senden</button>
+      <button type="button" id="pdfsave">PDF speichern</button>
+    </div>
+    <p class="msg" id="sendmsg" role="status"></p>
+    <p class="note" id="sentinfo"></p>
+  </section>
+
+  <details>
+    <summary>Einstellungen</summary>
+    <div class="grid2" style="margin-top:8px">
+      <label>Dein Name
+        <input type="text" id="sname" autocomplete="name">
+      </label>
+      <label>Bericht senden an
+        <input type="email" id="smail" autocomplete="off">
+      </label>
+    </div>
+    <div id="acct" hidden style="margin-top:12px">
+      <p style="margin:0 0 8px" id="acctinfo"></p>
+      <div class="row">
+        <button type="button" id="acctlogin">Anmelden</button>
+        <button type="button" id="acctsync">Jetzt übertragen</button>
+        <button type="button" class="del" id="acctlogout">Abmelden</button>
+      </div>
+    </div>
+  </details>
+  <details>
+    <summary>Datensicherung</summary>
+    <div class="row" style="margin-top:8px">
+      <button type="button" id="bak">Sicherung erstellen</button>
+      <button type="button" id="restore">Sicherung laden</button>
+      <input type="file" id="restfile" accept=".json,application/json" hidden>
+    </div>
+    <p class="msg" id="bakmsg" role="status"></p>
+    <p class="note">Deine Stunden liegen nur auf diesem Handy. Erstelle ab und zu eine Sicherung, z. B. bevor du Browserdaten löschst.</p>
+  </details>
+</main>
+<footer id="foot">Funktioniert ohne Internet. Ohne Netz bleiben die Stunden auf dem Handy und werden übertragen, sobald wieder Netz da ist.</footer>
+
+<dialog id="namedlg">
+  <form method="dialog" id="nameform" style="display:grid;gap:12px;grid-template-columns:1fr">
+    <h2 style="margin:0">Willkommen</h2>
+    <label>Wie heißt du? (Vor- und Nachname)
+      <input type="text" id="firstname" autocomplete="name" required>
+    </label>
+    <div id="loginfields" hidden style="display:grid;gap:12px">
+      <label>E-Mail (bekommst du vom Chef)
+        <input type="email" id="lmail" autocomplete="username">
+      </label>
+      <label>Passwort
+        <input type="password" id="lpw" autocomplete="current-password">
+      </label>
+    </div>
+    <p class="msg e" id="namemsg"></p>
+    <button type="submit" class="go" id="namego">Los geht’s</button>
+    <button type="button" id="later" hidden>Später anmelden (ohne Netz)</button>
+  </form>
+</dialog>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const LS='stundenkonto-v1';
+const DEFAULT_MAIL='a.lesch@t-online.de';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const fmtD=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const hf=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
+const fh=h=>hf.format(h);
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const monthName=m=>{const[y,mm]=m.split('-');return MON[+mm-1]+' '+y};
+const addMonth=(m,k)=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const newId=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+// Datenmodell (sync-fähig: jede Zeile hat id + ts; gelöschte Zeilen bleiben als deleted:true)
+let data={entries:{},notes:{},settings:{name:'',mail:DEFAULT_MAIL,device:''},sent:{},pushed:{},pullMarks:{}};
+function readLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){data.entries=j.entries||{};data.settings=Object.assign(data.settings,j.settings||{});data.sent=j.sent||{};data.pushed=j.pushed||{};data.notes=j.notes||{};data.pullMarks=j.pullMarks||{}}}catch(e){}
+  if(!data.settings.device){data.settings.device='d'+Math.random().toString(36).slice(2,10);writeLocal()}}
+function writeLocal(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
+
+const live=()=>Object.entries(data.entries).filter(([,e])=>!e.deleted).map(([id,e])=>({id,...e}));
+const ofMonth=m=>live().filter(e=>e.date.startsWith(m)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:((a.from||'')<(b.from||'')?-1:1));
+const ofDay=d=>live().filter(e=>e.date===d).sort((a,b)=>(a.from||'')<(b.from||'')?-1:1);
+const monthStamp=m=>Math.max(0,...Object.values(data.entries).filter(e=>e.date.startsWith(m)).map(e=>e.ts||0));
+
+const notesOf=d=>Object.entries(data.notes).filter(([,n])=>!n.deleted&&n.date===d).map(([id,n])=>({id,...n})).sort((a,b)=>a.ts-b.ts);
+const notesOfMonth=m=>Object.entries(data.notes).filter(([,n])=>!n.deleted&&n.date.startsWith(m)).map(([id,n])=>({id,...n})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts);
+let month=today().slice(0,7), day=today(), editing=null, delArmed=false, nEditing=null, nDelArmed=false;
+
+// ---------- Kalender
+function renderCal(){
+  $('calmonth').textContent=monthName(month);
+  const cal=$('cal');cal.textContent='';
+  for(const w of['Mo','Di','Mi','Do','Fr','Sa','So']){const d=document.createElement('div');d.className='wd';d.textContent=w;cal.append(d)}
+  const [y,mm]=month.split('-').map(Number);
+  const first=new Date(y,mm-1,1), days=new Date(y,mm,0).getDate();
+  const lead=(first.getDay()+6)%7;
+  for(let i=0;i<lead;i++)cal.append(document.createElement('div'));
+  const sums={};for(const e of ofMonth(month))sums[e.date]=(sums[e.date]||0)+e.hours;
+  const hasNote=new Set(notesOfMonth(month).map(n=>n.date));
+  const t=today();
+  for(let d=1;d<=days;d++){
+    const ds=month+'-'+pad(d), dow=new Date(y,mm-1,d).getDay();
+    const b=document.createElement('button');b.type='button';
+    b.className=[dow===0||dow===6?'we':'',sums[ds]?'has':'',ds===t?'today':'',ds===day?'sel':''].filter(Boolean).join(' ');
+    b.setAttribute('aria-label',WD[dow]+' '+fmtD(ds)+(sums[ds]?', '+fh(sums[ds])+' Stunden':''));
+    if(ds===day)b.setAttribute('aria-pressed','true');
+    const n=document.createElement('span');n.className='n';n.textContent=d;
+    const h=document.createElement('span');h.className='h';h.textContent=(sums[ds]?fh(sums[ds])+' h':'')+(hasNote.has(ds)?' ✎':'');
+    b.append(n,h);
+    b.addEventListener('click',()=>{day=ds;resetForm();resetNote();msg('fmsg','');renderAll();$('daytitle').scrollIntoView({behavior:'smooth',block:'start'})});
+    cal.append(b);
+  }
+}
+
+// ---------- Tag
+function renderNotes(){
+  const ul=$('notelist');ul.textContent='';
+  const ns=notesOf(day);
+  if(!ns.length){const li=document.createElement('li');li.className='empty';li.textContent='Keine Notizen an diesem Tag.';ul.append(li);return}
+  for(const n of ns){
+    const li=document.createElement('li');if(n.id===nEditing)li.className='on';
+    const b=document.createElement('button');b.type='button';
+    const mk=(c,txt)=>{const s=document.createElement('span');s.className=c;s.textContent=txt;b.append(s)};
+    mk('t',n.text);b.lastChild.style.whiteSpace='pre-wrap';mk('k',n.done?'✓ erledigt':'');
+    if(n.site)mk('r',n.site);
+    b.addEventListener('click',()=>startNote(n.id));
+    li.append(b);ul.append(li);
+  }
+}
+function resetNote(){nEditing=null;nDelArmed=false;$('ntext').value='';$('nsave').textContent='Notiz speichern';$('ncancel').hidden=true;$('ndel').hidden=true;$('ndel').textContent='Löschen'}
+function startNote(id){const n=data.notes[id];if(!n)return;nEditing=id;nDelArmed=false;$('ntext').value=n.text;$('nsave').textContent='Notiz ändern';$('ncancel').hidden=false;$('ndel').hidden=false;$('ndel').textContent='Löschen';msg('nmsg','');renderNotes();$('ntext').focus()}
+$('nf').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const text=$('ntext').value.trim();
+  if(!text)return msg('nmsg','Bitte zuerst etwas schreiben.',true);
+  const old=nEditing?data.notes[nEditing]:null;
+  const id=nEditing||('n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  data.notes[id]={date:old?old.date:day,site:old?old.site:($('site').value.trim()||((ofDay(day).slice(-1)[0]||{}).site)||''),text,done:old?!!old.done:false,ts:Math.max(Date.now(),old?old.ts+1:0)};
+  writeLocal();resetNote();renderAll();msg('nmsg',old?'Notiz geändert.':'Notiz gespeichert.');syncSoon();
+});
+$('ncancel').addEventListener('click',()=>{resetNote();msg('nmsg','');renderNotes()});
+$('ndel').addEventListener('click',()=>{
+  if(!nEditing)return;
+  if(!nDelArmed){nDelArmed=true;$('ndel').textContent='Wirklich löschen?';return}
+  const o=data.notes[nEditing];data.notes[nEditing]={...o,deleted:true,ts:Math.max(Date.now(),o.ts+1)};writeLocal();resetNote();renderAll();msg('nmsg','Notiz gelöscht.');syncSoon();
+});
+
+function renderDay(){
+  renderNotes();
+  const dow=WD[new Date(day+'T12:00').getDay()];
+  const rows=ofDay(day);
+  const sum=rows.reduce((a,e)=>a+e.hours,0);
+  $('daytitle').textContent=dow+', '+fmtD(day)+(rows.length?' · '+fh(sum)+' Std.':'');
+  const ul=$('daylist');ul.textContent='';
+  if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent='Noch keine Stunden an diesem Tag.';ul.append(li);return}
+  for(const e of rows){
+    const li=document.createElement('li');if(e.id===editing)li.className='on';
+    const b=document.createElement('button');b.type='button';
+    const mk=(c,txt)=>{const s=document.createElement('span');s.className=c;s.textContent=txt;b.append(s)};
+    mk('t',e.site||'Ohne Baustelle');
+    mk('k',fh(e.hours)+' Std.');
+    mk('r',[e.task,e.from&&e.to?e.from+'–'+e.to+(e.pause?' (Pause '+e.pause+' Min.)':''):''].filter(Boolean).join(' · ')||'Tippen zum Ändern');
+    b.addEventListener('click',()=>startEdit(e.id));
+    li.append(b);ul.append(li);
+  }
+}
+
+// ---------- Monat
+function siteSums(rows){const s={};for(const e of rows){const k=e.site||'Ohne Baustelle';s[k]=(s[k]||0)+e.hours}return Object.entries(s).sort((a,b)=>b[1]-a[1])}
+function renderMonth(){
+  const rows=ofMonth(month);
+  const total=rows.reduce((a,e)=>a+e.hours,0);
+  $('mtitle').textContent=monthName(month);
+  $('sh').textContent=fh(total);
+  $('sd').textContent=new Set(rows.map(e=>e.date)).size;
+  const ss=siteSums(rows);
+  $('ss').textContent=ss.length;
+  const t=$('bysite');t.textContent='';
+  if(ss.length){
+    t.innerHTML='<thead><tr><th>Baustelle</th><th class="n">Stunden</th></tr></thead>';
+    const tb=document.createElement('tbody');
+    for(const[k,v]of ss){const tr=tb.insertRow();tr.insertCell().textContent=k;const c=tr.insertCell();c.className='n';c.textContent=fh(v)}
+    t.append(tb);
+  }
+  const s=data.sent[month];
+  $('sentinfo').textContent=s?('Gesendet am '+fmtD(ymd(new Date(s)))+(monthStamp(month)>s?'. Seitdem geändert, bitte neu senden.':'.')):'';
+  $('send').textContent=s?'Monatsbericht erneut senden':'Monatsbericht senden';
+}
+
+// ---------- Erinnerung
+function renderRemind(){
+  const cur=today().slice(0,7), prev=addMonth(cur,-1), d=new Date();
+  const lastDay=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  const need=m=>ofMonth(m).length&&(!data.sent[m]||monthStamp(m)>data.sent[m]);
+  let m=null,txt='';
+  if(need(prev)){m=prev;txt='Der Monatsbericht für '+monthName(prev)+' ist noch nicht gesendet.'}
+  else if(d.getDate()>=lastDay-1&&need(cur)){m=cur;txt='Der Monat endet. Bitte sende den Monatsbericht für '+monthName(cur)+'.'}
+  $('remind').hidden=!m;
+  if(m){$('remindtxt').textContent=txt;$('remindbtn').onclick=()=>{month=m;renderAll();sendReport(true)}}
+}
+
+function renderLists(){
+  const fill=(id,key)=>{const cnt={};for(const e of live())if(e[key])cnt[e[key]]=(cnt[e[key]]||0)+1;
+    const dl=$(id);dl.textContent='';for(const k of Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,40)){const o=document.createElement('option');o.value=k;dl.append(o)}};
+  fill('sites','site');fill('tasks','task');
+}
+function renderAll(){renderCal();renderDay();renderMonth();renderRemind();renderLists();
+  $('who').textContent=data.settings.name?data.settings.name:'Arbeitsstunden erfassen'}
+
+// ---------- Formular
+const toMin=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
+function calcHours(){
+  const a=toMin($('from').value),b=toMin($('to').value);
+  if(a==null||b==null)return;
+  const p=parseFloat($('pause').value)||0;
+  const h=(b-a-p)/60;
+  if(b<=a){msg('fmsg','„Bis“ muss nach „Von“ liegen.',true);return}
+  msg('fmsg','');
+  $('hours').value=h>0?Math.round(h*100)/100:0;
+}
+['from','to','pause'].forEach(i=>$(i).addEventListener('input',calcHours));
+
+function resetForm(){
+  editing=null;delArmed=false;
+  $('ftitle').textContent='Stunden eintragen';
+  $('save').textContent='Speichern';
+  $('cancel').hidden=true;$('del').hidden=true;$('del').textContent='Löschen';
+  // Vorschlag: letzte Baustelle/Tätigkeit dieses Tages oder des letzten Eintrags
+  const prevE=live().sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  $('site').value=prevE?prevE.site||'':'';$('task').value=prevE?prevE.task||'':'';
+  const dayRows=ofDay(day);
+  if(dayRows.length){const last=dayRows[dayRows.length-1];$('from').value=last.to||'';$('to').value='';$('pause').value=0}
+  else{$('from').value='';$('to').value='';$('pause').value=30}
+  $('hours').value='';
+}
+function startEdit(id){
+  const e=data.entries[id];if(!e)return;
+  editing=id;delArmed=false;
+  $('ftitle').textContent='Eintrag ändern';
+  $('save').textContent='Änderung speichern';
+  $('cancel').hidden=false;$('del').hidden=false;$('del').textContent='Löschen';
+  $('site').value=e.site||'';$('task').value=e.task||'';$('from').value=e.from||'';$('to').value=e.to||'';
+  $('pause').value=e.pause||0;$('hours').value=e.hours;
+  msg('fmsg','');renderDay();
+  $('ftitle').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function msg(id,text,err){const el=$(id);el.textContent=text;el.className='msg'+(err?' e':'')}
+
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  const hours=parseFloat(String($('hours').value).replace(',','.'));
+  const site=$('site').value.trim(),task=$('task').value.trim();
+  if(!site)return msg('fmsg','Bitte die Baustelle eintragen.',true);
+  if(!(hours>0)||hours>24)return msg('fmsg','Bitte die Arbeitsstunden eintragen (Von/Bis oder direkt).',true);
+  const a=toMin($('from').value),b=toMin($('to').value);
+  if(a!=null&&b!=null&&b<=a)return msg('fmsg','„Bis“ muss nach „Von“ liegen.',true);
+  const ent={date:day,site,task,from:$('from').value,to:$('to').value,pause:(a!=null&&b!=null)?(parseFloat($('pause').value)||0):0,hours:Math.round(hours*100)/100,ts:Date.now()};
+  const id=editing||newId();
+  const wasEdit=!!editing;
+  data.entries[id]=ent;writeLocal();
+  resetForm();renderAll();
+  msg('fmsg',(wasEdit?'Geändert: ':'Gespeichert: ')+fmtD(day)+', '+fh(ent.hours)+' Std. '+site);syncSoon();
+});
+$('cancel').addEventListener('click',()=>{resetForm();msg('fmsg','');renderDay()});
+$('del').addEventListener('click',()=>{
+  if(!editing)return;
+  if(!delArmed){delArmed=true;$('del').textContent='Wirklich löschen?';return}
+  data.entries[editing]={...data.entries[editing],deleted:true,ts:Date.now()};writeLocal();
+  resetForm();renderAll();msg('fmsg','Eintrag gelöscht.');syncSoon();
+});
+$('prev').addEventListener('click',()=>{month=addMonth(month,-1);day=month+'-01';resetForm();renderAll()});
+$('next').addEventListener('click',()=>{month=addMonth(month,1);day=month+'-01';resetForm();renderAll()});
+
+// ---------- Einstellungen
+$('sname').addEventListener('input',()=>{data.settings.name=$('sname').value.trim();writeLocal();$('who').textContent=data.settings.name||'Arbeitsstunden erfassen'});
+$('smail').addEventListener('input',()=>{data.settings.mail=$('smail').value.trim()||DEFAULT_MAIL;writeLocal()});
+let dlgBound=false;
+function askName(){
+  const cloud=Cloud.on;
+  $('loginfields').hidden=!cloud;$('loginfields').style.display=cloud?'grid':'none';
+  $('later').hidden=!cloud;
+  $('namedlg').querySelector('h2').textContent=data.settings.name?'Anmelden':'Willkommen';
+  $('firstname').value=data.settings.name||'';
+  $('namego').textContent=cloud?'Anmelden':'Los geht’s';
+  $('namemsg').textContent='';
+  if(!$('namedlg').open)$('namedlg').showModal();
+  if(dlgBound)return;dlgBound=true;
+  $('nameform').addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const n=$('firstname').value.trim();
+    if(n.length<2){$('namemsg').textContent='Bitte deinen Namen eintragen.';return}
+    data.settings.name=n;writeLocal();$('sname').value=n;
+    if(Cloud.on){
+      if(!$('lmail').value.trim()||!$('lpw').value){$('namemsg').textContent='Bitte E-Mail und Passwort eintragen.';return}
+      $('namego').disabled=true;$('namemsg').textContent='';
+      try{await Cloud.login($('lmail').value,$('lpw').value);$('lpw').value=''}
+      catch(e){$('namemsg').textContent=e.message;return}
+      finally{$('namego').disabled=false}
+      data.pullMarks={};writeLocal();
+    }
+    $('namedlg').close();renderAll();sync();
+  });
+  $('later').addEventListener('click',()=>{
+    const n=$('firstname').value.trim();
+    if(n.length<2){$('namemsg').textContent='Bitte zuerst deinen Namen eintragen.';return}
+    data.settings.name=n;writeLocal();$('sname').value=n;$('namedlg').close();renderAll();
+  });
+  $('namedlg').addEventListener('cancel',ev=>ev.preventDefault());
+}
+
+// ---------- Online-Abgleich (Hybrid): erst lokal speichern, dann übertragen, sobald Netz da ist
+let syncing=false, syncAgain=false, lastErr='';
+const COLS={
+  entries:e=>({date:e.date,site:e.site||'',task:e.task||'',from:e.from||'',to:e.to||'',pause:+e.pause||0,hours:+e.hours}),
+  notes:n=>({date:n.date,site:n.site||'',text:n.text||'',done:!!n.done})
+};
+const pending=()=>{const out=[];for(const t in COLS)for(const[id,x]of Object.entries(data[t]))if(data.pushed[id]!==x.ts)out.push([t,id,x]);return out};
+function syncStatus(){
+  const el=$('sync');
+  if(!Cloud.on){el.textContent='Offline-fähig';return}
+  const n=pending().length;
+  if(!Cloud.user)el.textContent='Nicht angemeldet';
+  else if(syncing)el.textContent='Überträgt …';
+  else if(n)el.textContent=n+(n===1?' Eintrag wartet':' Einträge warten')+(navigator.onLine?'':' auf Netz');
+  else el.textContent='✓ Alles übertragen';
+  if(Cloud.user&&lastErr&&n)el.textContent+=' ('+lastErr+')';
+  $('acct').hidden=false;
+  $('acctinfo').textContent=Cloud.user?'Angemeldet als '+Cloud.user.email+'.':'Nicht angemeldet. Deine Stunden werden erst übertragen, wenn du dich anmeldest.';
+  $('acctlogin').hidden=!!Cloud.user;$('acctsync').hidden=!Cloud.user;$('acctlogout').hidden=!Cloud.user;
+}
+async function sync(){
+  if(!Cloud.on||!Cloud.user){syncStatus();return}
+  if(syncing){syncAgain=true;return}
+  syncing=true;syncStatus();
+  try{
+    let changed=false;
+    for(const t in COLS){
+      const todo=pending().filter(p=>p[0]===t);
+      const body=todo.map(([,id,x])=>({id,employee:data.settings.name,...COLS[t](x),deleted:!!x.deleted,ts:x.ts}));
+      for(let i=0;i<body.length;i+=200)
+        await Cloud.rest(t+'?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(body.slice(i,i+200))});
+      for(const r of body)if(data[t][r.id]&&data[t][r.id].ts===r.ts)data.pushed[r.id]=r.ts;
+      writeLocal();
+      // Änderungen von anderen Geräten (neues Handy) und vom Chef ("erledigt") holen
+      const mark=data.pullMarks[t]||'';
+      const rows=await Cloud.all(t+'?select=*&user_id=eq.'+Cloud.user.id+(mark?'&updated_at=gt.'+encodeURIComponent(mark):'')+'&order=updated_at.asc');
+      for(const r of rows){
+        const cur=data[t][r.id];
+        if(!cur||+r.ts>(cur.ts||0)){const x=COLS[t](r);if(t==='entries'){x.pause=+r.pause;x.hours=+r.hours}data[t][r.id]={...x,ts:+r.ts,...(r.deleted?{deleted:true}:{})};changed=true}
+        if(data[t][r.id].ts===+r.ts)data.pushed[r.id]=+r.ts;
+        if(r.updated_at>(data.pullMarks[t]||''))data.pullMarks[t]=r.updated_at;
+      }
+      writeLocal();
+    }
+    lastErr='';
+    if(changed)renderAll();
+  }catch(e){
+    lastErr=e.net?'':e.message;
+    if(e.auth){lastErr='';syncing=false;syncStatus();askName();return}
+  }finally{syncing=false}
+  syncStatus();
+  if(syncAgain){syncAgain=false;sync()}
+}
+let syncTimer=null;const syncSoon=()=>{syncStatus();clearTimeout(syncTimer);syncTimer=setTimeout(sync,800)};
+addEventListener('online',sync);addEventListener('offline',syncStatus);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+setInterval(()=>{if(document.visibilityState==='visible')sync()},5*60*1000);
+$('acctlogin').addEventListener('click',askName);
+$('acctsync').addEventListener('click',sync);
+$('acctlogout').addEventListener('click',()=>{
+  const n=pending().length;
+  if(n&&$('acctlogout').textContent!=='Trotzdem abmelden?'){$('acctlogout').textContent='Trotzdem abmelden?';$('acctinfo').textContent=n+' Einträge sind noch nicht übertragen.';return}
+  $('acctlogout').textContent='Abmelden';Cloud.logout();syncStatus();
+});
+
+// ---------- Bericht
+const safe=s=>(s||'').replace(/[^\wäöüÄÖÜß-]+/g,'_');
+function reportJson(m){
+  const all=Object.entries(data.entries).filter(([,e])=>e.date.startsWith(m)).map(([id,e])=>({id,...e}));
+  const notes=Object.entries(data.notes).filter(([,n])=>n.date.startsWith(m)).map(([id,n])=>({id,...n}));
+  return {app:'stundenkonto',v:1,month:m,employee:data.settings.name,device:data.settings.device,created:new Date().toISOString(),entries:all,notes};
+}
+function makePdf(m){
+  if(!window.jspdf||!window.jspdf.jsPDF)throw new Error('PDF-Bibliothek nicht geladen. Bitte die App einmal mit Internet öffnen.');
+  const {jsPDF}=window.jspdf;
+  const rows=ofMonth(m);
+  const total=rows.reduce((a,e)=>a+e.hours,0);
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=doc.internal.pageSize.getWidth();
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Stundenbericht',14,20);
+  doc.setFontSize(12);doc.text(monthName(m),W-14,20,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.text('Mitarbeiter: '+(data.settings.name||'–'),14,28);
+  const body=rows.map(e=>[WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date),e.site||'',e.task||'',e.from&&e.to?e.from+'–'+e.to:'',e.pause?String(e.pause):'',fh(e.hours)]);
+  doc.autoTable({startY:33,
+    head:[['Datum','Baustelle','Tätigkeit','Zeit','Pause','Std.']],
+    body:body.length?body:[['','Keine Einträge','','','','']],
+    foot:[['Summe','','',new Set(rows.map(e=>e.date)).size+' Tage','',fh(total)]],
+    styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},
+    footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},
+    columnStyles:{0:{cellWidth:28},3:{cellWidth:22},4:{halign:'right',cellWidth:14},5:{halign:'right',cellWidth:14}},
+    margin:{left:14,right:14}});
+  let y=doc.lastAutoTable.finalY+8;
+  doc.autoTable({startY:y,head:[['Baustelle','Stunden']],body:siteSums(rows).map(([k,v])=>[k,fh(v)]),
+    styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},columnStyles:{1:{halign:'right',cellWidth:24}},
+    margin:{left:14,right:W/2}});
+  const nts=notesOfMonth(m);
+  if(nts.length){doc.autoTable({startY:doc.lastAutoTable.finalY+8,head:[['Datum','Notiz','Baustelle']],body:nts.map(n=>[fmtD(n.date),n.text+(n.done?' (erledigt)':''),n.site||'']),
+    styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},columnStyles:{0:{cellWidth:24}},margin:{left:14,right:14}})}
+  y=doc.lastAutoTable.finalY+24;if(y>275){doc.addPage();y=40}
+  doc.setFontSize(9);doc.line(14,y,84,y);doc.line(W-84,y,W-14,y);
+  doc.text('Datum',14,y+5);doc.text('Unterschrift Mitarbeiter',W-84,y+5);
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,290)}
+  return doc.output('blob');
+}
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+async function sendReport(share){
+  const m=month;
+  if(!data.settings.name){askName();return}
+  if(!ofMonth(m).length)return msg('sendmsg','In '+monthName(m)+' sind noch keine Stunden eingetragen.',true);
+  msg('sendmsg','Bericht wird erstellt …');
+  let pdf;try{pdf=makePdf(m)}catch(e){return msg('sendmsg',e.message,true)}
+  const base='Stunden_'+m+'_'+safe(data.settings.name);
+  const pf=new File([pdf],base+'.pdf',{type:'application/pdf'});
+  const jf=new File([JSON.stringify(reportJson(m))],base+'.json',{type:'application/json'});
+  const to=data.settings.mail||DEFAULT_MAIL;
+  const subj='Stundenbericht '+monthName(m)+' – '+data.settings.name;
+  const total=ofMonth(m).reduce((a,e)=>a+e.hours,0);
+  const text='An: '+to+'\n\nHallo,\nanbei mein Stundenbericht für '+monthName(m)+': '+fh(total)+' Stunden.\n\n'+data.settings.name;
+  if(share){
+    try{await navigator.clipboard.writeText(to)}catch(e){}
+    if(navigator.canShare&&navigator.canShare({files:[pf,jf]})){
+      try{await navigator.share({files:[pf,jf],title:subj,text});
+        data.sent[m]=Date.now();writeLocal();renderAll();
+        return msg('sendmsg','Bericht geteilt. Empfänger: '+to+' (Adresse ist kopiert, falls du sie einfügen musst).')}
+      catch(e){if(e.name==='AbortError')return msg('sendmsg','Senden abgebrochen.')}
+    }
+    // Fallback: Dateien speichern und Mail öffnen
+    download(pdf,pf.name);download(jf,jf.name);
+    data.sent[m]=Date.now();writeLocal();renderAll();
+    msg('sendmsg','Beide Dateien sind unter „Downloads“ gespeichert. Hänge sie an die Mail an, die sich jetzt öffnet.');
+    location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(text.replace(/^An:.*\n\n/,''));
+    return;
+  }
+  download(pdf,pf.name);msg('sendmsg','Gespeichert: '+pf.name+' (unter „Downloads“).');
+}
+$('send').addEventListener('click',()=>sendReport(true));
+$('pdfsave').addEventListener('click',()=>sendReport(false));
+
+// ---------- Datensicherung
+$('bak').addEventListener('click',async()=>{
+  const name='Stundenkonto_Sicherung_'+safe(data.settings.name)+'_'+today()+'.json';
+  const blob=new Blob([JSON.stringify({app:'stundenkonto-backup',v:1,...data})],{type:'application/json'});
+  const file=new File([blob],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return msg('bakmsg','Sicherung geteilt.')}catch(e){if(e.name==='AbortError')return}}
+  download(blob,name);msg('bakmsg','Sicherung gespeichert: '+name);
+});
+$('restore').addEventListener('click',()=>$('restfile').click());
+$('restfile').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());
+    if(!j||typeof j.entries!=='object')throw 0;
+    const list=Array.isArray(j.entries)?j.entries.map(e=>[e.id,e]):Object.entries(j.entries);
+    let n=0;
+    for(const[id,e]of list){
+      if(!id||!e||!/^\d{4}-\d\d-\d\d$/.test(e.date)||!(+e.hours>=0))continue;
+      const cur=data.entries[id];
+      if(cur&&(cur.ts||0)>=(+e.ts||0))continue;
+      if(!cur)n++;
+      data.entries[id]={date:e.date,site:String(e.site||''),task:String(e.task||''),from:String(e.from||''),to:String(e.to||''),pause:+e.pause||0,hours:+e.hours,ts:+e.ts||Date.now(),...(e.deleted?{deleted:true}:{})};
+    }
+    if(j.notes&&typeof j.notes==='object')for(const[id,x]of Object.entries(j.notes)){if(!x||!/^\d{4}-\d\d-\d\d$/.test(x.date))continue;const cur=data.notes[id];if(cur&&(cur.ts||0)>=(+x.ts||0))continue;data.notes[id]={date:x.date,site:String(x.site||''),text:String(x.text||''),done:!!x.done,ts:+x.ts||Date.now(),...(x.deleted?{deleted:true}:{})}}
+    if(j.settings&&j.settings.name&&!data.settings.name)data.settings.name=String(j.settings.name);
+    writeLocal();$('sname').value=data.settings.name;resetForm();renderAll();
+    msg('bakmsg',n+' Einträge übernommen.');syncSoon();
+  }catch(err){msg('bakmsg','Die Datei ist keine gültige Stundenkonto-Sicherung.',true)}
+});
+
+// ---------- Start
+readLocal();
+$('sname').value=data.settings.name;$('smail').value=data.settings.mail||DEFAULT_MAIL;
+resetForm();renderAll();
+if(!data.settings.name||(Cloud.on&&!Cloud.user&&navigator.onLine))askName();
+if(!Cloud.on)$('foot').textContent='Funktioniert ohne Internet. Deine Stunden bleiben auf diesem Gerät, bis du den Monatsbericht sendest.';
+syncStatus();sync();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

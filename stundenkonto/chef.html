@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stundenkonto – Monatsübersicht</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Monatsübersicht</h1>
+    <div class="sub">Stunden aller Mitarbeiter für Lohn und Rechnung</div>
+  </div>
+  <label style="flex:0 1 200px">Monat
+    <input type="month" id="month">
+  </label>
+</header>
+<main>
+  <div class="plane" id="online" hidden>
+    <div id="loginbox">
+      <h2>Anmelden</h2>
+      <form id="lform" class="grid2" novalidate>
+        <label>E-Mail
+          <input type="email" id="lmail" autocomplete="username">
+        </label>
+        <label>Passwort
+          <input type="password" id="lpw" autocomplete="current-password">
+        </label>
+        <p class="msg e" id="lmsg" role="status"></p>
+        <div class="row"><button type="submit" class="go">Anmelden</button></div>
+      </form>
+    </div>
+    <div id="todaybox" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <h2 style="margin:0" id="daytitle">Heute</h2>
+        <label style="flex:0 1 200px">Tag
+          <input type="date" id="day">
+        </label>
+      </div>
+      <div class="tw"><table id="today"></table></div>
+      <h3>Notizen</h3>
+      <ul id="notes"></ul>
+      <p class="msg" id="onmsg" role="status"></p>
+      <div class="row" style="margin-top:8px">
+        <button type="button" id="reload">Aktualisieren</button>
+        <button type="button" class="del" id="logout">Abmelden</button>
+      </div>
+    </div>
+  </div>
+
+  <details id="impbox">
+    <summary>Berichte aus Mails einlesen</summary>
+  <div class="plane" style="margin-top:8px">
+    <div class="row">
+      <button type="button" class="go" id="imp">Berichte laden (.json)</button>
+      <input type="file" id="impfile" accept=".json,application/json" multiple hidden>
+    </div>
+    <p class="msg" id="impmsg" role="status"></p>
+    <p class="note">Wähle die .json-Dateien aus den Mails deiner Mitarbeiter, gern mehrere auf einmal. Ein neuerer Bericht desselben Mitarbeiters ersetzt den älteren. Einträge, die schon online sind, werden nicht doppelt gezählt.</p>
+  </div>
+  </details>
+
+  <section>
+    <div class="stats">
+      <div class="stat"><b id="sh">0</b><span>Stunden gesamt</span></div>
+      <div class="stat"><b id="sm">0</b><span>Mitarbeiter</span></div>
+      <div class="stat"><b id="ss">0</b><span>Baustellen</span></div>
+    </div>
+    <div class="row">
+      <button type="button" class="go" id="pdf">Übersicht als PDF</button>
+      <button type="button" id="csv">Tabelle (CSV für Excel)</button>
+    </div>
+    <p class="msg" id="expmsg" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Für die Lohnabrechnung</h2>
+    <div class="tw"><table id="byemp"></table></div>
+  </section>
+
+  <section>
+    <h2>Für die Rechnungsstellung</h2>
+    <div class="tw"><table id="bysite"></table></div>
+  </section>
+
+  <section>
+    <h2>Alle Einträge</h2>
+    <div class="tw"><table id="all"></table></div>
+  </section>
+
+  <details>
+    <summary>Eingelesene Berichte verwalten</summary>
+    <ul id="reports"></ul>
+  </details>
+</main>
+<footer>Eingelesene Mail-Berichte bleiben nur auf diesem Gerät gespeichert.</footer>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="jspdf.plugin.autotable.min.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const LS='stundenkonto-chef-v1';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const hf=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
+const fh=h=>hf.format(h);
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const monthName=m=>{const[y,mm]=m.split('-');return MON[+mm-1]+' '+y};
+const msg=(id,t,e)=>{const el=$(id);el.textContent=t;el.className='msg'+(e?' e':'')};
+
+let reports={}; // "Name|YYYY-MM" -> {employee,month,created,entries:[]}
+try{reports=JSON.parse(localStorage.getItem(LS)||'{}').reports||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports}))}catch(e){}};
+
+let online={}; // Monat -> Zeilen aus der Datenbank
+let notes=[];
+function rows(m){
+  const byId=new Map();
+  for(const r of Object.values(reports))if(r.month===m)for(const e of r.entries)if(e.date.startsWith(m))byId.set(e.id||Math.random(),{...e,emp:r.employee});
+  for(const e of online[m]||[])byId.set(e.id,{...e,pause:+e.pause,hours:+e.hours,emp:e.employee||'Unbekannt'}); // online gewinnt
+  const out=[...byId.values()].filter(e=>!e.deleted);
+  return out.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.emp.localeCompare(b.emp));
+}
+const group=(list,key)=>{const g={};for(const e of list){const k=key(e);(g[k]=g[k]||[]).push(e)}return g};
+const sum=l=>l.reduce((a,e)=>a+e.hours,0);
+
+function table(el,head,body,foot,numCols){
+  el.textContent='';
+  const th=el.createTHead().insertRow();
+  head.forEach((h,i)=>{const c=document.createElement('th');c.textContent=h;if(numCols.includes(i))c.className='n';th.append(c)});
+  const tb=el.createTBody();
+  if(!body.length){const c=tb.insertRow().insertCell();c.colSpan=head.length;c.textContent='Keine Daten für diesen Monat.';c.style.color='var(--mute)'}
+  for(const r of body){const tr=tb.insertRow();if(r.sub)tr.style.color='var(--mute)';(r.cells||r).forEach((v,i)=>{const c=tr.insertCell();c.textContent=String(v).trim();if(r.sub&&!i)c.style.paddingLeft='24px';if(numCols.includes(i))c.className='n'})}
+  if(foot){const tf=el.createTFoot().insertRow();foot.forEach((v,i)=>{const c=tf.insertCell();c.textContent=v;if(numCols.includes(i))c.className='n'})}
+}
+
+function empBody(list){
+  const g=group(list,e=>e.emp);
+  return Object.keys(g).sort().map(k=>[k,String(new Set(g[k].map(e=>e.date)).size),fh(sum(g[k]))]);
+}
+function siteBody(list){
+  const g=group(list,e=>e.site||'Ohne Baustelle');const out=[];
+  for(const k of Object.keys(g).sort((a,b)=>sum(g[b])-sum(g[a]))){
+    out.push({cells:[k,'',fh(sum(g[k]))]});
+    const ge=group(g[k],e=>e.emp);
+    for(const p of Object.keys(ge).sort()){
+      const tasks=[...new Set(ge[p].map(e=>e.task).filter(Boolean))].join(', ');
+      out.push({sub:true,cells:['   '+p,tasks,fh(sum(ge[p]))]});
+    }
+  }
+  return out;
+}
+function render(){
+  const m=$('month').value, list=rows(m), total=sum(list);
+  $('sh').textContent=fh(total);
+  $('sm').textContent=new Set(list.map(e=>e.emp)).size;
+  $('ss').textContent=new Set(list.map(e=>e.site)).size;
+  table($('byemp'),['Mitarbeiter','Tage','Stunden'],empBody(list),list.length?['Summe','',fh(total)]:null,[1,2]);
+  table($('bysite'),['Baustelle / Mitarbeiter','Tätigkeiten','Stunden'],siteBody(list),list.length?['Summe','',fh(total)]:null,[2]);
+  table($('all'),['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.'],
+    list.map(e=>[fmtD(e.date).slice(0,6),e.emp,e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',fh(e.hours)]),null,[5]);
+  const ul=$('reports');ul.textContent='';
+  const keys=Object.keys(reports).sort((a,b)=>reports[b].month.localeCompare(reports[a].month)||a.localeCompare(b));
+  if(!keys.length){const li=document.createElement('li');li.className='empty';li.textContent='Noch keine Berichte eingelesen.';ul.append(li)}
+  for(const k of keys){
+    const r=reports[k],li=document.createElement('li');
+    li.style.cssText='display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0';
+    const s=document.createElement('span');s.textContent=r.employee+' · '+monthName(r.month)+' · '+fh(sum(r.entries.filter(e=>!e.deleted)))+' Std. · eingelesen '+fmtD(r.imported.slice(0,10));
+    const b=document.createElement('button');b.type='button';b.className='del';b.textContent='Entfernen';
+    let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Wirklich?';return}delete reports[k];save();render()};
+    li.append(s,b);ul.append(li);
+  }
+}
+
+$('imp').onclick=()=>$('impfile').click();
+$('impfile').onchange=async ev=>{
+  const files=[...ev.target.files];ev.target.value='';
+  let ok=[],bad=0,last=null;
+  for(const f of files){
+    try{
+      const j=JSON.parse(await f.text());
+      if(j.app!=='stundenkonto'||!/^\d{4}-\d\d$/.test(j.month)||!j.employee||!Array.isArray(j.entries))throw 0;
+      const k=j.employee+'|'+j.month, old=reports[k];
+      if(old&&old.created>j.created){ok.push(j.employee+' (älter, übersprungen)');continue}
+      reports[k]={employee:String(j.employee),month:j.month,created:j.created,imported:new Date().toISOString(),
+        entries:j.entries.filter(e=>e&&/^\d{4}-\d\d-\d\d$/.test(e.date)&&+e.hours>=0).map(e=>({id:e.id,date:e.date,site:String(e.site||''),task:String(e.task||''),from:String(e.from||''),to:String(e.to||''),pause:+e.pause||0,hours:+e.hours,deleted:!!e.deleted}))};
+      ok.push(j.employee+' '+monthName(j.month));last=j.month;
+    }catch(e){bad++}
+  }
+  save();if(last)$('month').value=last;render();
+  msg('impmsg',(ok.length?'Eingelesen: '+ok.join(', ')+'.':'')+(bad?' '+bad+' Datei(en) waren keine Stundenberichte.':''),bad&&!ok.length);
+};
+$('month').onchange=()=>{if(!$('month').value)$('month').value=today().slice(0,7);render();if(Cloud.user&&!online[$('month').value])load([$('month').value])};
+
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+$('csv').onclick=()=>{
+  const m=$('month').value,list=rows(m);
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=[['Datum','Mitarbeiter','Baustelle','Tätigkeit','Von','Bis','Pause (Min.)','Stunden'].map(q).join(';')];
+  for(const e of list)lines.push([fmtD(e.date),e.emp,e.site,e.task,e.from,e.to,e.pause,fh(e.hours)].map(q).join(';'));
+  download(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'}),'Stunden_'+m+'.csv');
+  msg('expmsg','Gespeichert: Stunden_'+m+'.csv');
+};
+$('pdf').onclick=()=>{
+  if(!window.jspdf)return msg('expmsg','PDF-Bibliothek nicht geladen.',true);
+  const m=$('month').value,list=rows(m),total=sum(list);
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
+  const st={styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},margin:{left:14,right:14}};
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Monatsübersicht Stunden',14,20);
+  doc.setFontSize(12);doc.text(monthName(m),W-14,20,{align:'right'});
+  doc.setFontSize(12);doc.text('Lohnabrechnung',14,32);
+  doc.autoTable({...st,startY:35,head:[['Mitarbeiter','Tage','Stunden']],body:empBody(list),foot:[['Summe','',fh(total)]],columnStyles:{1:{halign:'right'},2:{halign:'right'}}});
+  let y=doc.lastAutoTable.finalY+10;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Rechnungsstellung nach Baustelle',14,y);
+  doc.autoTable({...st,startY:y+3,head:[['Baustelle / Mitarbeiter','Tätigkeiten','Stunden']],
+    body:siteBody(list).map(r=>r.cells),foot:[['Summe','',fh(total)]],columnStyles:{2:{halign:'right'}},
+    didParseCell:d=>{if(d.section==='body'&&!String(d.row.raw[0]).startsWith('   '))d.cell.styles.fontStyle='bold'}});
+  doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Alle Einträge',14,20);
+  doc.autoTable({...st,startY:23,head:[['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.']],
+    body:list.map(e=>[fmtD(e.date),e.emp,e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',fh(e.hours)]),columnStyles:{5:{halign:'right'}}});
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,290)}
+  download(doc.output('blob'),'Monatsuebersicht_'+m+'.pdf');msg('expmsg','Gespeichert: Monatsuebersicht_'+m+'.pdf');
+};
+
+// ---------- Online
+const tf=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const nextMonth=m=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,mm,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+async function load(ms){
+  if(!Cloud.user)return;
+  msg('onmsg','Lädt …');
+  try{
+    for(const m of [...new Set(ms)])online[m]=await Cloud.all('entries?select=*&date=gte.'+m+'-01&date=lt.'+nextMonth(m)+'-01&order=date.asc');
+    const open=await Cloud.all('notes?select=*&deleted=eq.false&done=eq.false&order=date.asc');
+    const ofDay=await Cloud.all('notes?select=*&deleted=eq.false&date=eq.'+$('day').value);
+    const byId=new Map();for(const n of [...open,...ofDay])byId.set(n.id,n);notes=[...byId.values()];
+    msg('onmsg','Stand: '+tf.format(new Date())+' Uhr');
+  }catch(e){
+    if(e.auth){showOnline();return}
+    msg('onmsg',e.net?'Kein Netz. Es wird der letzte Stand gezeigt.':e.message,true);
+  }
+  render();renderDay();
+}
+function renderDay(){
+  if(!Cloud.user)return;
+  const d=$('day').value, m=d.slice(0,7);
+  const t=today();
+  $('daytitle').textContent=(d===t?'Heute, ':WD[new Date(d+'T12:00').getDay()]+', ')+fmtD(d);
+  const list=(online[m]||[]).filter(e=>!e.deleted&&e.date===d);
+  const g=group(list,e=>e.employee||'Unbekannt');
+  // Mitarbeiter, die in diesem Monat schon gearbeitet haben, aber an diesem Tag nichts eingetragen haben
+  const known=new Set((online[m]||[]).filter(e=>!e.deleted).map(e=>e.employee||'Unbekannt'));
+  const body=Object.keys(g).sort().map(k=>{
+    const last=g[k].reduce((a,e)=>e.updated_at>a?e.updated_at:a,'');
+    return [k,[...new Set(g[k].map(e=>e.site+(e.task?' ('+e.task+')':'')))].join(', '),fh(sum(g[k])),last?tf.format(new Date(last)):''];
+  });
+  for(const k of [...known].sort())if(!g[k])body.push({sub:true,cells:[k,'Noch nichts eingetragen','','']});
+  table($('today'),['Mitarbeiter','Baustelle (Tätigkeit)','Std.','Erfasst'],body,list.length?['Summe','',fh(sum(list)),'']:null,[2,3]);
+  renderNotes();
+}
+function renderNotes(){
+  const ul=$('notes');ul.textContent='';
+  const d=$('day').value;
+  const list=notes.filter(n=>!n.done||n.date===d).sort((a,b)=>a.done-b.done||(a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts));
+  if(!list.length){const li=document.createElement('li');li.className='empty';li.textContent='Keine offenen Notizen.';ul.append(li);return}
+  for(const n of list){
+    const li=document.createElement('li');
+    li.style.cssText='display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0'+(n.done?';color:var(--mute)':'');
+    const t=document.createElement('div');
+    const b1=document.createElement('b');b1.textContent=n.text;b1.style.whiteSpace='pre-wrap';
+    const sm=document.createElement('div');sm.className='sub';sm.textContent=[fmtD(n.date),n.employee,n.site,n.done?'erledigt':''].filter(Boolean).join(' · ');
+    t.append(b1,sm);
+    const b=document.createElement('button');b.type='button';b.textContent=n.done?'Wieder öffnen':'Erledigt';if(!n.done)b.className='go';
+    b.onclick=async()=>{
+      b.disabled=true;
+      try{await Cloud.rest('notes?id=eq.'+encodeURIComponent(n.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({done:!n.done})});n.done=!n.done;renderNotes()}
+      catch(e){msg('onmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true);b.disabled=false}
+    };
+    li.append(t,b);ul.append(li);
+  }
+}
+function showOnline(){
+  $('online').hidden=!Cloud.on;
+  if(!Cloud.on){$('impbox').open=true;return}
+  $('loginbox').hidden=!!Cloud.user;$('todaybox').hidden=!Cloud.user;
+  if(Cloud.user)load([$('month').value,$('day').value.slice(0,7)]);
+}
+$('lform').onsubmit=async ev=>{
+  ev.preventDefault();
+  try{await Cloud.login($('lmail').value,$('lpw').value);$('lpw').value='';msg('lmsg','');showOnline()}
+  catch(e){msg('lmsg',e.message,true)}
+};
+$('logout').onclick=()=>{Cloud.logout();online={};render();showOnline()};
+$('reload').onclick=()=>load([$('month').value,$('day').value.slice(0,7)]);
+$('day').onchange=()=>{if(!$('day').value)$('day').value=today();load([$('day').value.slice(0,7)])};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Cloud.user)load([$('month').value,$('day').value.slice(0,7)])});
+
+$('month').value=today().slice(0,7);
+$('day').value=today();
+render();showOnline();
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
