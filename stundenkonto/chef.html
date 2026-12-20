@@ -31,7 +31,7 @@
           <input type="password" id="lpw" autocomplete="current-password">
         </label>
         <p class="msg e" id="lmsg" role="status"></p>
-        <div class="row"><button type="submit" class="go">Anmelden</button></div>
+        <div class="row"><button type="submit" class="go">Anmelden</button><button type="button" id="forgot">Passwort vergessen?</button></div>
       </form>
     </div>
     <div id="todaybox" hidden>
@@ -297,6 +297,12 @@ function showOnline(){
 $('lform').onsubmit=async ev=>{
   ev.preventDefault();
   try{await Cloud.login($('lmail').value,$('lpw').value);$('lpw').value='';msg('lmsg','');showOnline()}
+  catch(e){msg('lmsg',e.message,true)}
+};
+$('forgot').onclick=async()=>{
+  const m=$('lmail').value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(m))return msg('lmsg','Bitte oben deine E-Mail eintragen, dann nochmal tippen.',true);
+  try{await Cloud.recover(m,location.origin+location.pathname.replace(/chef\.html$/,''));msg('lmsg','Mail an '+m+' ist unterwegs. Der Link öffnet die App, dort legst du das neue Passwort fest.')}
   catch(e){msg('lmsg',e.message,true)}
 };
 $('logout').onclick=()=>{Cloud.logout();online={};render();showOnline()};

@@ -68,7 +68,7 @@
             <input type="time" id="to" step="300">
           </label>
           <label>Pause (Min.)
-            <input type="number" id="pause" inputmode="numeric" min="0" step="5" value="30">
+            <input type="number" id="pause" inputmode="numeric" min="0" step="5" value="0">
           </label>
         </div>
         <label class="full">Arbeitsstunden
@@ -116,6 +116,7 @@
       <div class="row">
         <button type="button" id="acctlogin">Anmelden</button>
         <button type="button" id="acctsync">Jetzt übertragen</button>
+        <button type="button" id="pwbtn">Passwort ändern</button>
         <button type="button" class="del" id="acctlogout">Abmelden</button>
       </div>
     </div>
@@ -149,7 +150,27 @@
     </div>
     <p class="msg e" id="namemsg"></p>
     <button type="submit" class="go" id="namego">Los geht’s</button>
+    <button type="button" id="forgot" hidden>Passwort vergessen?</button>
     <button type="button" id="later" hidden>Später anmelden (ohne Netz)</button>
+  </form>
+</dialog>
+
+<dialog id="pwdlg">
+  <form id="pwform" novalidate style="display:grid;gap:12px;grid-template-columns:1fr">
+    <h2 style="margin:0">Neues Passwort</h2>
+    <p class="note" id="pwintro" style="margin:0"></p>
+    <label id="pwnamebox" hidden>Dein Name (Vor- und Nachname)
+      <input type="text" id="pwname" autocomplete="name">
+    </label>
+    <label>Neues Passwort (mind. 8 Zeichen)
+      <input type="password" id="pw1" autocomplete="new-password">
+    </label>
+    <label>Neues Passwort wiederholen
+      <input type="password" id="pw2" autocomplete="new-password">
+    </label>
+    <p class="msg" id="pwmsg" role="status"></p>
+    <button type="submit" class="go" id="pwsave">Passwort speichern</button>
+    <button type="button" id="pwcancel">Abbrechen</button>
   </form>
 </dialog>
 
@@ -333,7 +354,7 @@ function resetForm(){
   $('site').value=prevE?prevE.site||'':'';$('task').value=prevE?prevE.task||'':'';
   const dayRows=ofDay(day);
   if(dayRows.length){const last=dayRows[dayRows.length-1];$('from').value=last.to||'';$('to').value='';$('pause').value=0}
-  else{$('from').value='';$('to').value='';$('pause').value=30}
+  else{$('from').value='';$('to').value='';$('pause').value=0}
   $('hours').value='';
 }
 function startEdit(id){
@@ -381,7 +402,7 @@ let dlgBound=false;
 function askName(){
   const cloud=Cloud.on;
   $('loginfields').hidden=!cloud;$('loginfields').style.display=cloud?'grid':'none';
-  $('later').hidden=!cloud;
+  $('later').hidden=!cloud;$('forgot').hidden=!cloud;
   $('namedlg').querySelector('h2').textContent=data.settings.name?'Anmelden':'Willkommen';
   $('firstname').value=data.settings.name||'';
   $('namego').textContent=cloud?'Anmelden':'Los geht’s';
@@ -403,6 +424,14 @@ function askName(){
     }
     $('namedlg').close();renderAll();sync();
   });
+  $('forgot').addEventListener('click',async()=>{
+    const m=$('lmail').value.trim();
+    if(!/^\S+@\S+\.\S+$/.test(m)){$('namemsg').textContent='Bitte oben deine E-Mail eintragen, dann nochmal tippen.';return}
+    $('forgot').disabled=true;
+    try{await Cloud.recover(m,location.origin+location.pathname);$('namemsg').textContent='';$('namemsg').className='msg';$('namemsg').textContent='Wir haben dir eine Mail an '+m+' geschickt. Öffne den Link darin auf diesem Handy.'}
+    catch(e){$('namemsg').className='msg e';$('namemsg').textContent=/rate|limit|seconds/i.test(e.message)?'Zu viele Versuche. Bitte warte kurz und versuch es dann nochmal.':e.message}
+    finally{$('forgot').disabled=false}
+  });
   $('later').addEventListener('click',()=>{
     const n=$('firstname').value.trim();
     if(n.length<2){$('namemsg').textContent='Bitte zuerst deinen Namen eintragen.';return}
@@ -412,7 +441,7 @@ function askName(){
 }
 
 // ---------- Online-Abgleich (Hybrid): erst lokal speichern, dann übertragen, sobald Netz da ist
-let syncing=false, syncAgain=false, lastErr='';
+let pwOk=false, syncing=false, syncAgain=false, lastErr='';
 const COLS={
   entries:e=>({date:e.date,site:e.site||'',task:e.task||'',from:e.from||'',to:e.to||'',pause:+e.pause||0,hours:+e.hours}),
   notes:n=>({date:n.date,site:n.site||'',text:n.text||'',done:!!n.done})
@@ -428,8 +457,8 @@ function syncStatus(){
   else el.textContent='✓ Alles übertragen';
   if(Cloud.user&&lastErr&&n)el.textContent+=' ('+lastErr+')';
   $('acct').hidden=false;
-  $('acctinfo').textContent=Cloud.user?'Angemeldet als '+Cloud.user.email+'.':'Nicht angemeldet. Deine Stunden werden erst übertragen, wenn du dich anmeldest.';
-  $('acctlogin').hidden=!!Cloud.user;$('acctsync').hidden=!Cloud.user;$('acctlogout').hidden=!Cloud.user;
+  $('acctinfo').textContent=(pwOk&&Cloud.user?'Passwort geändert. ':'')+(Cloud.user?'Angemeldet als '+Cloud.user.email+'.':'Nicht angemeldet. Deine Stunden werden erst übertragen, wenn du dich anmeldest.');
+  $('acctlogin').hidden=!!Cloud.user;$('acctsync').hidden=!Cloud.user;$('acctlogout').hidden=!Cloud.user;$('pwbtn').hidden=!Cloud.user;
 }
 async function sync(){
   if(!Cloud.on||!Cloud.user){syncStatus();return}
@@ -469,6 +498,36 @@ addEventListener('online',sync);addEventListener('offline',syncStatus);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 setInterval(()=>{if(document.visibilityState==='visible')sync()},5*60*1000);
 $('acctlogin').addEventListener('click',askName);
+let pwRecovery=false;
+function openPw(recovery){
+  pwRecovery=!!recovery;
+  $('pwintro').textContent=recovery?'Du bist über den Link aus der Mail angemeldet ('+Cloud.user.email+'). Lege jetzt dein neues Passwort fest.':'Angemeldet als '+Cloud.user.email+'.';
+  $('pwnamebox').hidden=!!data.settings.name;$('pwname').value=data.settings.name||'';
+  $('pw1').value='';$('pw2').value='';msg('pwmsg','');
+  $('pwcancel').hidden=pwRecovery;
+  if(!$('pwdlg').open)$('pwdlg').showModal();
+}
+$('pwdlg').addEventListener('cancel',ev=>{if(pwRecovery)ev.preventDefault()});
+$('pwbtn').addEventListener('click',()=>openPw(false));
+$('pwcancel').addEventListener('click',()=>$('pwdlg').close());
+$('pwform').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const a=$('pw1').value,b=$('pw2').value;
+  if(!$('pwnamebox').hidden&&$('pwname').value.trim().length<2)return msg('pwmsg','Bitte deinen Namen eintragen.',true);
+  if(a.length<8)return msg('pwmsg','Das Passwort braucht mindestens 8 Zeichen.',true);
+  if(a!==b)return msg('pwmsg','Die beiden Passwörter sind nicht gleich.',true);
+  $('pwsave').disabled=true;msg('pwmsg','Wird gespeichert …');
+  try{
+    await Cloud.changePassword(a);
+    if(!$('pwnamebox').hidden){data.settings.name=$('pwname').value.trim();writeLocal();$('sname').value=data.settings.name}
+    $('pwdlg').close();pwRecovery=false;renderAll();syncStatus();
+    pwOk=true;syncStatus();
+    msg('fmsg','Neues Passwort gespeichert.');
+    data.pullMarks={};writeLocal();sync();
+  }
+  catch(e){msg('pwmsg',e.message,true);if(e.auth){$('pwdlg').close();askName()}}
+  finally{$('pwsave').disabled=false}
+});
 $('acctsync').addEventListener('click',sync);
 $('acctlogout').addEventListener('click',()=>{
   const n=pending().length;
@@ -588,7 +647,12 @@ $('restfile').addEventListener('change',async ev=>{
 readLocal();
 $('sname').value=data.settings.name;$('smail').value=data.settings.mail||DEFAULT_MAIL;
 resetForm();renderAll();
-if(!data.settings.name||(Cloud.on&&!Cloud.user&&navigator.onLine))askName();
+(async()=>{
+  const link=Cloud.on?await Cloud.fromLink():null;
+  if(link&&link.user&&link.type==='recovery'){syncStatus();openPw(true);return}
+  if(link&&link.error){askName();$('namemsg').textContent=link.error;return}
+  if(!data.settings.name||(Cloud.on&&!Cloud.user&&navigator.onLine))askName();
+})();
 if(!Cloud.on)$('foot').textContent='Funktioniert ohne Internet. Deine Stunden bleiben auf diesem Gerät, bis du den Monatsbericht sendest.';
 syncStatus();sync();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}

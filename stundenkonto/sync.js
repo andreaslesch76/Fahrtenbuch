@@ -38,5 +38,30 @@ window.Cloud=(()=>{
   }
   // Alle Zeilen holen, seitenweise (Supabase liefert max. 1000 pro Abfrage)
   async function all(path){const out=[];for(let off=0;;off+=1000){const p=await rest(path+(path.includes('?')?'&':'?')+'limit=1000&offset='+off);out.push(...p);if(p.length<1000)return out}}
-  return {on,get user(){return s&&s.user},login,logout,rest,all};
+  async function changePassword(password){
+    const t=await token();
+    let r;
+    try{r=await fetch(url+'/auth/v1/user',{method:'PUT',headers:{apikey:key,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({password})})}
+    catch(e){throw err('Keine Verbindung zum Server. Passwort ändern geht nur mit Netz.',{net:true})}
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const m=j.msg||j.message||j.error_description||('Fehler '+r.status);
+      throw err(/same/i.test(m)?'Das neue Passwort muss sich vom alten unterscheiden.':/at least|characters|weak/i.test(m)?'Das Passwort ist zu kurz oder zu einfach.':/reauth/i.test(m)?'Bitte ab- und wieder anmelden und es dann nochmal versuchen.':m)}
+  }
+  // "Passwort vergessen": Supabase schickt eine Mail mit Link zurück zur App
+  async function recover(email,redirect){await auth('recover?redirect_to='+encodeURIComponent(redirect),{email:email.trim()})}
+  // Rückkehr aus der Mail: Link enthält #access_token=…&type=recovery
+  async function fromLink(){
+    const h=new URLSearchParams(location.hash.slice(1));
+    if(!h.get('type')&&!h.get('error'))return null;
+    history.replaceState(null,'',location.pathname+location.search);
+    if(h.get('error'))return {error:/expired|invalid/i.test(h.get('error_description')||h.get('error_code')||'')?'Der Link ist abgelaufen oder wurde schon benutzt. Bitte fordere einen neuen an.':(h.get('error_description')||'Der Link funktioniert nicht.')};
+    const at=h.get('access_token');if(!at)return null;
+    let r;
+    try{r=await fetch(url+'/auth/v1/user',{headers:{apikey:key,Authorization:'Bearer '+at}})}catch(e){return {error:'Keine Verbindung zum Server.'}}
+    if(!r.ok)return {error:'Der Link ist abgelaufen. Bitte fordere einen neuen an.'};
+    const u=await r.json();
+    take({access_token:at,refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600,user:u});
+    return {type:h.get('type'),user:s.user};
+  }
+  return {on,get user(){return s&&s.user},login,logout,rest,all,changePassword,recover,fromLink};
 })();
