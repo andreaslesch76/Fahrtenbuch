@@ -68,7 +68,7 @@
             <input type="time" id="to" step="300">
           </label>
           <label>Pause (Min.)
-            <input type="number" id="pause" inputmode="numeric" min="0" step="5" value="30">
+            <input type="number" id="pause" inputmode="numeric" min="0" step="5" value="0">
           </label>
         </div>
         <label class="full">Arbeitsstunden
@@ -354,7 +354,7 @@ function resetForm(){
   $('site').value=prevE?prevE.site||'':'';$('task').value=prevE?prevE.task||'':'';
   const dayRows=ofDay(day);
   if(dayRows.length){const last=dayRows[dayRows.length-1];$('from').value=last.to||'';$('to').value='';$('pause').value=0}
-  else{$('from').value='';$('to').value='';$('pause').value=30}
+  else{$('from').value='';$('to').value='';$('pause').value=0}
   $('hours').value='';
 }
 function startEdit(id){
