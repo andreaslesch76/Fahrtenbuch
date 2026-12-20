@@ -133,8 +133,9 @@ const msg=(id,t,e)=>{const el=$(id);el.textContent=t;el.className='msg'+(e?' e':
 
 let reports={}; // "Name|YYYY-MM" -> {employee,month,created,entries:[]}
 try{reports=JSON.parse(localStorage.getItem(LS)||'{}').reports||{}}catch(e){}
-let cfg={taxmail:'',firm:''};
-try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LS)||'{}').cfg||{})}catch(e){}
+// Standardwerte (auf jedem Gerät vorbelegt, unter Einstellungen änderbar)
+let cfg={taxmail:'i.alberts@stb-bischof.de',firm:'Montagebau Lesch'};
+try{const c=JSON.parse(localStorage.getItem(LS)||'{}').cfg||{};for(const k in cfg)if(c[k])cfg[k]=c[k]}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports,cfg}))}catch(e){}};
 
 let online={}; // Monat -> Zeilen aus der Datenbank
