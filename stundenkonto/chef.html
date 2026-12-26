@@ -112,12 +112,34 @@
     <h3>Summen</h3>
     <div class="tw"><table id="psum"></table></div>
     <p class="note" id="pstate" role="status"></p>
-    <p class="note">Zahlungen siehst nur du. Sie stehen nicht in den PDFs, in der CSV-Tabelle und in der Mail an den Steuerberater.</p>
+    <p class="note">Zahlungen siehst nur du. Sie stehen nicht in den PDFs, in der CSV-Tabelle und in der Mail an den Steuerberater. Ausnahme: die Jahresübersicht, wenn du dort das Häkchen setzt.</p>
   </section>
 
   <section>
     <h2>Für die Rechnungsstellung</h2>
     <div class="tw"><table id="bysite"></table></div>
+  </section>
+
+  <section>
+    <h2>Jahresübersicht</h2>
+    <div class="grid2">
+      <label>Jahr
+        <select id="yyear"></select>
+      </label>
+      <label>Mitarbeiter
+        <select id="yemp"></select>
+      </label>
+    </div>
+    <div class="tw" style="margin-top:8px"><table id="ytab"></table></div>
+    <label style="display:flex;align-items:center;gap:12px;min-height:48px;margin:8px 0">
+      <input type="checkbox" id="ypay" style="width:24px;height:24px;min-height:0;flex:none"> Zahlungen mit ausgeben
+    </label>
+    <div class="row">
+      <button type="button" class="go" id="ypdf">Jahr als PDF</button>
+      <button type="button" id="ycsv">Jahr als CSV für Excel</button>
+    </div>
+    <p class="msg" id="ymsg" role="status"></p>
+    <p class="note">Eingelesene Mail-Berichte zählen nur auf dem Gerät mit, auf dem du sie eingelesen hast.</p>
   </section>
 
   <section>
@@ -235,7 +257,127 @@ function render(){
     let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Wirklich?';return}delete reports[k];save();render()};
     li.append(s,b);ul.append(li);
   }
-  renderPays();
+  renderPays();renderYear();
+}
+
+// ---------- Jahresübersicht
+const yMonths=y=>MON.map((_,i)=>y+'-'+pad(i+1));
+const yearRows=(y,emp)=>yMonths(y).flatMap(rows).filter(e=>!emp||e.emp===emp);
+const yearPays=(y,emp)=>Object.values(pays).filter(p=>!p.deleted&&p.date.startsWith(y+'-')&&(!emp||p.employee===emp)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.employee.localeCompare(b.employee));
+const dayCount=l=>new Set(l.map(e=>e.emp+'|'+e.date)).size; // je Mitarbeiter und Tag einmal
+function fillSelect(el,opts,val){
+  el.replaceChildren(...opts.map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));
+  el.value=opts.some(o=>o[0]===val)?val:opts[0][0];
+}
+function renderYear(){
+  const now=+today().slice(0,4);
+  const have=[...Object.values(reports).map(r=>+r.month.slice(0,4)),...Object.values(pays).filter(p=>!p.deleted).map(p=>+p.date.slice(0,4)),+$('month').value.slice(0,4)||now];
+  const ys=[];for(let y=Math.max(now,...have);y>=Math.min(now-3,...have);y--)ys.push([String(y),String(y)]);
+  fillSelect($('yyear'),ys,$('yyear').value||String(now));
+  const y=$('yyear').value;
+  const names=[...new Set([...yearRows(y).map(e=>e.emp),...yearPays(y).map(p=>p.employee)])].sort();
+  const cur=$('yemp').value;if(cur&&!names.includes(cur))names.push(cur); // Auswahl nicht still auf „Alle“ zurücksetzen
+  fillSelect($('yemp'),[['','Alle Mitarbeiter'],...names.map(n=>[n,n])],cur);
+  const list=yearRows(y,$('yemp').value),g=group(list,e=>e.date.slice(0,7));
+  table($('ytab'),['Monat','Arbeitstage','Stunden'],yMonths(y).filter(m=>g[m]).map(m=>[MON[+m.slice(5)-1],String(dayCount(g[m])),fh(sum(g[m]))]),
+    list.length?['Jahr '+y,String(dayCount(list)),fh(sum(list))]:null,[1,2]);
+  if(!list.length)$('ytab').tBodies[0].rows[0].cells[0].textContent='Keine Stunden in diesem Jahr.';
+}
+async function loadYear(y){ // liefert '' oder den Grund, warum Online-Daten fehlen können
+  if(!Cloud.on)return '';
+  if(!Cloud.user)return 'Du bist nicht angemeldet, online gespeicherte Stunden können fehlen.';
+  try{
+    const all=await Cloud.all('entries?select=*&date=gte.'+y+'-01-01&date=lt.'+(+y+1)+'-01-01&order=date.asc,id.asc');
+    for(const m of yMonths(y))online[m]=[];
+    for(const e of all)online[e.date.slice(0,7)].push(e);
+    await syncPays();render();return '';
+  }catch(e){return (e.net?'Kein Netz':e.message.replace(/\.$/,''))+': Online gespeicherte Stunden können fehlen.'}
+}
+async function yearLoad(){const y=$('yyear').value,w=await loadYear(y);if(y===$('yyear').value)msg('ymsg',w,!!w)}
+$('yyear').onchange=()=>{render();msg('ymsg','');if(Cloud.user)yearLoad()};
+$('yemp').onchange=()=>{renderYear();msg('ymsg','')};
+async function yearExport(kind){
+  const y=$('yyear').value,emp=$('yemp').value,withPay=$('ypay').checked;
+  if(kind==='pdf'&&!window.jspdf)return msg('ymsg','PDF-Bibliothek nicht geladen.',true);
+  $('ypdf').disabled=$('ycsv').disabled=true;msg('ymsg','Lädt das ganze Jahr …');
+  try{
+    let warn=await loadYear(y);
+    if(!warn&&withPay&&paySync)warn='Zahlungen konnten nicht online abgeglichen werden und können unvollständig sein.';
+    const list=yearRows(y,emp),pl=withPay?yearPays(y,emp):[];
+    if(!list.length&&!pl.length)return msg('ymsg','Keine Daten für '+y+(emp?' und '+emp:'')+'.'+(warn?' '+warn:''),true);
+    const name='Jahresuebersicht_'+y+'_'+(emp?emp.replace(/[^\wäöüÄÖÜß-]+/g,'_'):'Alle')+(withPay?'_mit_Zahlungen':'')+'.'+kind;
+    download(kind==='pdf'?yearPdf(y,emp,list,pl,withPay,warn):yearCsv(list,pl,withPay),name);
+    msg('ymsg','Gespeichert: '+name+(warn?' Achtung: '+warn:''),!!warn);
+  }catch(e){msg('ymsg','Das hat nicht geklappt: '+e.message,true)}
+  finally{$('ypdf').disabled=$('ycsv').disabled=false}
+}
+$('ypdf').onclick=()=>yearExport('pdf');
+$('ycsv').onclick=()=>yearExport('csv');
+function yearCsv(list,pl,withPay){
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const head=['Datum','Mitarbeiter','Baustelle','Tätigkeit','Von','Bis','Pause (Min.)','Stunden'];
+  let r=list.map(e=>[e.date,[fmtD(e.date),e.emp,e.site,e.task,e.from,e.to,e.pause,fh2(e.hours)]]);
+  if(withPay){
+    head.unshift('Art');head.push('Betrag (€)','Notiz');
+    r=r.map(([d,c])=>[d,['Stunden',...c,'','']]);
+    for(const p of pl)r.push([p.date,['Zahlung',fmtD(p.date),p.employee,'','','','','','',eu2.format(p.amount),p.note]]);
+    r.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  }
+  return new Blob(['\ufeff'+[head,...r.map(x=>x[1])].map(c=>c.map(q).join(';')).join('\r\n')],{type:'text/csv'});
+}
+// ohne Tausenderpunkt, damit Excel sicher Zahlen erkennt
+const eu2=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
+const eurPdf=v=>eur.format(v).replace(/\s/g,' ');
+const fh2=h=>String(Math.round(h*100)/100).replace('.',',');
+function yearPdf(y,emp,list,pl,withPay,warn){
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:emp?'portrait':'landscape'});
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  const st={styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},
+    showFoot:'lastPage',rowPageBreak:'avoid',margin:{left:14,right:14,bottom:18}};
+  const right=(from,to)=>Object.fromEntries(Array.from({length:to-from+1},(_,i)=>[from+i,{halign:'right'}]));
+  // Kopf- und Fußzeile der Zahlenspalten ebenfalls rechtsbündig
+  const align=cols=>d=>{if(d.section!=='body'&&cols[d.column.index])d.cell.styles.halign='right'};
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Jahresübersicht',14,20);
+  doc.setFontSize(12);doc.text(y,W-14,20,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  let yy=28;if(cfg.firm){doc.text('Firma: '+cfg.firm,14,yy);yy+=5}
+  doc.text('Mitarbeiter: '+(emp||'Alle'),14,yy);yy+=5;
+  if(warn){doc.setTextColor(179,38,30);doc.text('Achtung: '+warn,14,yy);doc.setTextColor(17);yy+=5}
+  yy+=5;
+  const title=t=>{if(yy>H-45){doc.addPage();yy=20}doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(t,14,yy);yy+=3};
+  const add=o=>{doc.autoTable({...st,startY:yy,...o});yy=doc.lastAutoTable.finalY+10};
+  const ms=yMonths(y),inM=(l,m)=>l.filter(e=>e.date.startsWith(m));
+  if(emp){
+    title('Stunden je Monat');
+    const c=right(1,2);
+    add({head:[['Monat','Arbeitstage','Stunden']],body:ms.map((m,i)=>{const l=inM(list,m);return [MON[i],l.length?String(dayCount(l)):'–',l.length?fh(sum(l)):'–']}),
+      foot:[['Jahr '+y,String(dayCount(list)),fh(sum(list))]],columnStyles:c,didParseCell:align(c)});
+  }else{
+    const g=group(list,e=>e.emp),names=Object.keys(g).sort(),c=right(1,13);
+    const matrix=(t,f)=>{title(t);add({styles:{...st.styles,fontSize:8.5,cellPadding:1.6},head:[['Mitarbeiter',...MON.map(n=>n.slice(0,3)),'Jahr']],
+      body:names.map(n=>[n,...ms.map(m=>{const l=inM(g[n],m);return l.length?f(l):'–'}),f(g[n])]),
+      foot:[['Summe',...ms.map(m=>{const l=inM(list,m);return l.length?f(l):'–'}),f(list)]],columnStyles:c,didParseCell:align(c)})};
+    if(names.length){matrix('Stunden',l=>fh(sum(l)));matrix('Arbeitstage',l=>String(dayCount(l)))}
+  }
+  if(list.length){
+    title('Stunden je Baustelle');
+    const c=right(2,2);
+    add({head:[[emp?'Baustelle':'Baustelle / Mitarbeiter','Tätigkeiten','Stunden']],
+      body:emp?siteBody(list).reduce((a,r)=>{if(r.sub)a[a.length-1][1]=r.cells[1];else a.push([...r.cells]);return a},[]):siteBody(list).map(r=>r.cells),
+      foot:[['Summe','',fh(sum(list))]],columnStyles:{0:{cellWidth:emp?60:80},2:{halign:'right',cellWidth:24}},
+      didParseCell:d=>{align(c)(d);if(!emp&&d.section==='body'&&!String(d.row.raw[0]).startsWith('   '))d.cell.styles.fontStyle='bold'}});
+  }
+  if(withPay){
+    title('Zahlungen');
+    const c=right(emp?1:2,emp?1:2);
+    add({head:[emp?['Gezahlt am','Betrag','Notiz']:['Gezahlt am','Mitarbeiter','Betrag','Notiz']],
+      body:pl.length?pl.map(p=>emp?[fmtD(p.date),eurPdf(p.amount),p.note]:[fmtD(p.date),p.employee,eurPdf(p.amount),p.note]):[['Keine Zahlungen','','',''].slice(0,emp?3:4)],
+      foot:[emp?['Summe',eurPdf(paySum(pl)),'']:['Summe','',eurPdf(paySum(pl)),'']],columnStyles:c,didParseCell:align(c)});
+  }
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,H-7)}
+  return doc.output('blob');
 }
 
 // ---------- Zahlungen (nur für den Chef). Erst auf dem Gerät gespeichert, dann online übertragen.
@@ -314,7 +456,7 @@ async function syncPays(){
       :e.status===404?'Zahlungen sind nur auf diesem Gerät gespeichert: Die Tabelle „payments“ fehlt noch in Supabase (zahlungen.sql ausführen).'
       :'Zahlungen sind nur auf diesem Gerät gespeichert. Übertragung nicht möglich: '+e.message;
   }
-  payBusy=false;renderPays();
+  payBusy=false;renderPays();renderYear();
   if(!paySync&&Object.values(pays).some(p=>p.dirty))syncPays();
 }
 $('pform').onsubmit=ev=>{
@@ -503,7 +645,7 @@ function showOnline(){
   $('online').hidden=!Cloud.on;
   if(!Cloud.on){$('impbox').open=true;return}
   $('loginbox').hidden=!!Cloud.user;$('todaybox').hidden=!Cloud.user;
-  if(Cloud.user)load([$('month').value,$('day').value.slice(0,7)]);
+  if(Cloud.user)load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user)yearLoad()});
 }
 $('lform').onsubmit=async ev=>{
   ev.preventDefault();
