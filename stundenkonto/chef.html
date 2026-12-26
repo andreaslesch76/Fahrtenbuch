@@ -86,6 +86,36 @@
   </section>
 
   <section>
+    <h2>Zahlungen</h2>
+    <form id="pform" novalidate autocomplete="off">
+      <label>Mitarbeiter
+        <input type="text" id="pemp" list="pemps" placeholder="Name">
+        <datalist id="pemps"></datalist>
+      </label>
+      <label>Gezahlt am
+        <input type="date" id="pdate">
+      </label>
+      <label>Betrag in €
+        <input type="text" id="pamt" inputmode="decimal" placeholder="z. B. 200,00">
+      </label>
+      <label>Notiz (freiwillig)
+        <input type="text" id="pnote" maxlength="200" placeholder="z. B. Überweisung">
+      </label>
+      <div class="row">
+        <button type="submit" class="go" id="psave">Zahlung speichern</button>
+        <button type="button" id="pcancel" hidden>Abbrechen</button>
+      </div>
+      <p class="msg" id="pmsg" role="status"></p>
+    </form>
+    <h3 id="ptitle">Zahlungen im Monat</h3>
+    <ul id="plist"></ul>
+    <h3>Summen</h3>
+    <div class="tw"><table id="psum"></table></div>
+    <p class="note" id="pstate" role="status"></p>
+    <p class="note">Zahlungen siehst nur du. Sie stehen nicht in den PDFs, in der CSV-Tabelle und in der Mail an den Steuerberater.</p>
+  </section>
+
+  <section>
     <h2>Für die Rechnungsstellung</h2>
     <div class="tw"><table id="bysite"></table></div>
   </section>
@@ -205,6 +235,114 @@ function render(){
     let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Wirklich?';return}delete reports[k];save();render()};
     li.append(s,b);ul.append(li);
   }
+  renderPays();
+}
+
+// ---------- Zahlungen (nur für den Chef). Erst auf dem Gerät gespeichert, dann online übertragen.
+const PLS='stundenkonto-chef-zahlungen-v1';
+const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
+let pays={}; // id -> {id,employee,date,amount,note,deleted,ts,dirty}
+let payEdit=null, paySync='', payBusy=false;
+try{pays=JSON.parse(localStorage.getItem(PLS)||'{}')||{}}catch(e){}
+const savePays=()=>{try{localStorage.setItem(PLS,JSON.stringify(pays));return true}catch(e){return false}};
+const paySum=l=>l.reduce((a,p)=>a+Math.round(p.amount*100),0)/100;
+function parseEur(t){ // "1.234,56", "200", "200,5" und "200.50"
+  t=t.replace(/[\s€]/g,'');
+  if(t.includes(','))t=/^(\d+|\d{1,3}(\.\d{3})+),\d{1,2}$/.test(t)?t.replace(/\./g,'').replace(',','.'):'';
+  else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+  return /^\d+(\.\d{1,2})?$/.test(t)&&+t>0&&+t<1e7?+t:null;
+}
+const payDefaultDate=()=>{const m=$('month').value,t=today();return t.startsWith(m)?t:m+'-01'};
+function payReset(){
+  payEdit=null;$('pamt').value='';$('pnote').value='';$('pdate').value=payDefaultDate();
+  $('psave').textContent='Zahlung speichern';$('pcancel').hidden=true;
+}
+function renderPays(){
+  const m=$('month').value,y=m.slice(0,4);
+  const all=Object.values(pays).filter(p=>!p.deleted);
+  const list=all.filter(p=>p.date.startsWith(m)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.employee.localeCompare(b.employee));
+  const names=new Set(all.map(p=>p.employee));
+  for(const r of Object.values(reports))names.add(r.employee);
+  for(const l of Object.values(online))for(const e of l)if(e.employee)names.add(e.employee);
+  $('pemps').replaceChildren(...[...names].sort().map(n=>{const o=document.createElement('option');o.value=n;return o}));
+  $('ptitle').textContent='Zahlungen im '+monthName(m);
+  const ul=$('plist');ul.textContent='';
+  if(!list.length){const li=document.createElement('li');li.className='empty';li.textContent='Keine Zahlungen in diesem Monat.';ul.append(li)}
+  for(const p of list){
+    const li=document.createElement('li');li.style.cssText='display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0';
+    const t=document.createElement('div');t.style.flex='1 1 140px';
+    const b=document.createElement('b');b.textContent=eur.format(p.amount);
+    const s=document.createElement('div');s.className='sub';s.textContent=[fmtD(p.date),p.employee,p.note].filter(Boolean).join(' · ');
+    t.append(b,s);
+    const box=document.createElement('div');box.style.cssText='display:flex;gap:6px';
+    const ed=document.createElement('button');ed.type='button';ed.textContent='Ändern';ed.style.minHeight='40px';
+    ed.onclick=()=>{payEdit=p.id;$('pemp').value=p.employee;$('pdate').value=p.date;$('pamt').value=p.amount.toFixed(2).replace('.',',');$('pnote').value=p.note;
+      $('psave').textContent='Änderung speichern';$('pcancel').hidden=false;msg('pmsg','');$('pform').scrollIntoView({block:'center'});$('pamt').focus({preventScroll:true})};
+    const del=document.createElement('button');del.type='button';del.className='del';del.textContent='Löschen';del.style.minHeight='40px';
+    let armed=false;del.onclick=()=>{
+      if(!armed){armed=true;del.textContent='Wirklich?';return}
+      pays[p.id]={...pays[p.id],deleted:true,ts:Date.now(),dirty:true};savePays();if(payEdit===p.id)payReset();
+      msg('pmsg','Zahlung gelöscht.');renderPays();syncPays()};
+    box.append(ed,del);li.append(t,box);ul.append(li);
+  }
+  const g=group(all,p=>p.employee);
+  table($('psum'),['Mitarbeiter',MON[+m.slice(5)-1],'Jahr '+y,'Gesamt'],
+    Object.keys(g).sort().map(k=>[k,eur.format(paySum(g[k].filter(p=>p.date.startsWith(m)))),eur.format(paySum(g[k].filter(p=>p.date.startsWith(y)))),eur.format(paySum(g[k]))]),
+    all.length?['Summe',eur.format(paySum(list)),eur.format(paySum(all.filter(p=>p.date.startsWith(y)))),eur.format(paySum(all))]:null,[1,2,3]);
+  if(!all.length)$('psum').tBodies[0].rows[0].cells[0].textContent='Noch keine Zahlungen erfasst.';
+  const open=Object.values(pays).filter(p=>p.dirty).length;
+  $('pstate').textContent=paySync||(open?open+(open===1?' Zahlung ist':' Zahlungen sind')+' bisher nur auf diesem Gerät gespeichert.':'');
+}
+async function syncPays(){
+  if(!Cloud.on||!Cloud.user||payBusy)return;
+  payBusy=true;
+  try{
+    const out=Object.values(pays).filter(p=>p.dirty);
+    if(out.length){
+      await Cloud.rest('payments?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+        body:JSON.stringify(out.map(({id,employee,date,amount,note,deleted,ts})=>({id,employee,date,amount,note,deleted,ts})))});
+      for(const p of out)if(pays[p.id]&&pays[p.id].ts===p.ts)pays[p.id].dirty=false; // zwischenzeitlich geändert: bleibt offen
+    }
+    for(const r of await Cloud.all('payments?select=id,employee,date,amount,note,deleted,ts&order=id.asc')){
+      const l=pays[r.id];if(l&&l.dirty&&l.ts>r.ts)continue;
+      pays[r.id]={id:r.id,employee:r.employee,date:r.date,amount:+r.amount,note:r.note,deleted:r.deleted,ts:+r.ts,dirty:false};
+    }
+    savePays();paySync='';
+  }catch(e){
+    savePays();
+    paySync=e.net?'Kein Netz. Zahlungen sind auf diesem Gerät gespeichert und werden später übertragen.'
+      :e.status===404?'Zahlungen sind nur auf diesem Gerät gespeichert: Die Tabelle „payments“ fehlt noch in Supabase (zahlungen.sql ausführen).'
+      :'Zahlungen sind nur auf diesem Gerät gespeichert. Übertragung nicht möglich: '+e.message;
+  }
+  payBusy=false;renderPays();
+  if(!paySync&&Object.values(pays).some(p=>p.dirty))syncPays();
+}
+$('pform').onsubmit=ev=>{
+  ev.preventDefault();
+  const employee=$('pemp').value.trim(),date=$('pdate').value,amount=parseEur($('pamt').value);
+  if(!employee){$('pemp').focus();return msg('pmsg','Bitte den Mitarbeiter eintragen.',true)}
+  if(!date){$('pdate').focus();return msg('pmsg','Bitte das Datum der Zahlung eintragen.',true)}
+  if(amount===null){$('pamt').focus();return msg('pmsg','Bitte einen Betrag eintragen, z. B. 200 oder 519,60.',true)}
+  const id=payEdit||'z'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  pays[id]={id,employee,date,amount,note:$('pnote').value.trim(),deleted:false,ts:Date.now(),dirty:true};
+  const ok=savePays();
+  $('month').value=date.slice(0,7);payReset();render();
+  msg('pmsg',ok?'Gespeichert: '+eur.format(amount)+' an '+employee+' am '+fmtD(date)+'.':'Der Speicher des Browsers ist voll oder gesperrt. Die Zahlung geht beim Schließen verloren.',!ok);
+  if(Cloud.user&&!online[$('month').value])load([$('month').value]);else syncPays();
+};
+$('pcancel').onclick=()=>{payReset();msg('pmsg','')};
+function importPays(j){ // Datei {"app":"stundenkonto-zahlungen",...}; mehrfaches Einlesen verdoppelt nichts
+  const ts=Date.parse(j.created)||1;let n=0,skip=0,last=null;
+  for(const p of j.payments){
+    if(!p||!p.id||!p.employee||!/^\d{4}-\d\d-\d\d$/.test(p.date)||!(+p.amount>0))throw 0;
+  }
+  for(const p of j.payments){
+    if(pays[p.id]&&pays[p.id].ts>=ts){skip++;continue}
+    pays[p.id]={id:String(p.id),employee:String(p.employee),date:p.date,amount:Math.round(p.amount*100)/100,note:String(p.note||''),deleted:false,ts,dirty:true};
+    n++;if(!last||p.date>last)last=p.date;
+  }
+  savePays();
+  return {text:n+(n===1?' Zahlung':' Zahlungen')+(skip?' ('+skip+' schon vorhanden)':''),month:last&&last.slice(0,7)};
 }
 
 $('imp').onclick=()=>$('impfile').click();
@@ -214,6 +352,7 @@ $('impfile').onchange=async ev=>{
   for(const f of files){
     try{
       const j=JSON.parse(await f.text());
+      if(j.app==='stundenkonto-zahlungen'&&Array.isArray(j.payments)){const r=importPays(j);ok.push(r.text);if(r.month)last=r.month;continue}
       if(j.app!=='stundenkonto'||!/^\d{4}-\d\d$/.test(j.month)||!j.employee||!Array.isArray(j.entries))throw 0;
       const k=j.employee+'|'+j.month, old=reports[k];
       if(old&&old.created>j.created){ok.push(j.employee+' (älter, übersprungen)');continue}
@@ -222,10 +361,10 @@ $('impfile').onchange=async ev=>{
       ok.push(j.employee+' '+monthName(j.month));last=j.month;
     }catch(e){bad++}
   }
-  save();if(last)$('month').value=last;render();
+  save();if(last)$('month').value=last;payReset();render();syncPays();
   msg('impmsg',(ok.length?'Eingelesen: '+ok.join(', ')+'.':'')+(bad?' '+bad+' Datei(en) waren keine Stundenberichte.':''),bad&&!ok.length);
 };
-$('month').onchange=()=>{if(!$('month').value)$('month').value=today().slice(0,7);render();if(Cloud.user&&!online[$('month').value])load([$('month').value])};
+$('month').onchange=()=>{if(!$('month').value)$('month').value=today().slice(0,7);if(!payEdit)$('pdate').value=payDefaultDate();render();if(Cloud.user&&!online[$('month').value])load([$('month').value])};
 
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 function empPdf(name,m){
@@ -320,7 +459,7 @@ async function load(ms){
     if(e.auth){showOnline();return}
     msg('onmsg',e.net?'Kein Netz. Es wird der letzte Stand gezeigt.':e.message,true);
   }
-  render();renderDay();
+  render();renderDay();syncPays();
 }
 function renderDay(){
   if(!Cloud.user)return;
@@ -384,7 +523,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 $('month').value=today().slice(0,7);
 $('day').value=today();
-render();showOnline();
+payReset();render();showOnline();
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>

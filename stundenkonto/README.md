@@ -11,3 +11,5 @@ Hybrid (gewählt 20.12.2026): Einträge werden erst auf dem Handy gespeichert un
 - config.js: Projekt-URL und Publishable Key eintragen (leer = nur offline mit Mail-Bericht)
 - sync.js: Anmeldung und Übertragung ohne Zusatzbibliothek
 - Notizen (z. B. Material für morgen): Mitarbeiter schreiben sie pro Tag, der Chef sieht offene Notizen in chef.html und hakt sie als erledigt ab.
+- Zahlungen: Der Chef erfasst in chef.html Zahlungen je Mitarbeiter (Datum, Betrag, Notiz) mit Monats-, Jahres- und Gesamtsumme. Nur das Chef-Konto sieht sie; ohne die Tabelle aus zahlungen.sql bleiben sie auf dem Gerät.
+- zahlungen.sql: Tabelle für die Zahlungen, einmal im SQL Editor ausführen
