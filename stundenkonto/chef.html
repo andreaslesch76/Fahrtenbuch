@@ -9,6 +9,18 @@
 <link rel="icon" href="chef-192.png">
 <link rel="apple-touch-icon" href="chef-192.png">
 <link rel="stylesheet" href="style.css">
+<style>
+tr.b td{font-weight:700}
+td.neg{color:var(--err)}
+@media(min-width:1100px){
+  header,main,footer{max-width:1440px;padding-left:32px;padding-right:32px}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;align-items:start}
+  .cols h3:first-child{margin-top:0}
+  .plane{padding:20px 24px}
+  .grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .row button{flex:0 1 260px}
+}
+</style>
 </head>
 <body>
 <header>
@@ -42,9 +54,13 @@
           <input type="date" id="day">
         </label>
       </div>
+      <div class="cols">
       <div class="tw"><table id="today"></table></div>
+      <div>
       <h3>Notizen</h3>
       <ul id="notes"></ul>
+      </div>
+      </div>
       <p class="msg" id="onmsg" role="status"></p>
       <div class="row" style="margin-top:8px">
         <button type="button" id="reload">Aktualisieren</button>
@@ -78,12 +94,49 @@
     <p class="msg" id="expmsg" role="status"></p>
   </section>
 
+  <div class="cols">
+  <div>
   <section>
     <h2>Für die Lohnabrechnung</h2>
     <div class="tw"><table id="byemp"></table></div>
     <p class="msg" id="empmsg" role="status"></p>
     <p class="note">„Senden“ erstellt den Monatsbericht des Mitarbeiters als PDF und öffnet dein Mailprogramm zum Versand an den Steuerberater.</p>
   </section>
+
+  <section>
+    <h2>Arbeitszeitkonto</h2>
+    <div class="tw"><table id="ksum"></table></div>
+    <p class="msg" id="kmsg" role="status"></p>
+    <label>Mitarbeiter
+      <select id="kemp"></select>
+    </label>
+    <div class="tw" style="margin-top:8px"><table id="ktab"></table></div>
+    <details id="kbox" style="margin-top:12px">
+      <summary>Werte für das Konto einstellen</summary>
+      <form id="kform" novalidate autocomplete="off" style="margin-top:8px">
+        <label>Festlohn im Monat in €
+          <input type="text" id="kfest" inputmode="decimal" placeholder="z. B. 200,00">
+        </label>
+        <label>Stundenlohn in €
+          <input type="text" id="krate" inputmode="decimal" placeholder="z. B. 25,00">
+        </label>
+        <label>Konto beginnt im
+          <input type="month" id="kstart">
+        </label>
+        <label>Übertrag in Stunden
+          <input type="text" id="kcarry" placeholder="z. B. 12,5 oder -3">
+        </label>
+        <label>Personalnummer
+          <input type="text" id="kpers" inputmode="numeric" placeholder="z. B. 00001">
+        </label>
+        <div class="row"><button type="submit" class="go">Werte speichern</button></div>
+        <p class="msg" id="kfmsg" role="status"></p>
+      </form>
+    </details>
+    <p class="note">Sollstunden = Festlohn geteilt durch Stundenlohn. Kontostand = Übertrag plus geleistete Stunden minus Sollstunden. Offen = Übertrag und geleistete Stunden mal Stundenlohn, abzüglich der Zahlungen ab dem Startmonat. Der angezeigte Monat zählt mit vollem Soll, auch wenn er noch läuft. Extra ausgezahlte Stunden senken nur den offenen Betrag, nicht den Kontostand.</p>
+    <p class="note">Diese Werte sind nur auf diesem Gerät gespeichert.</p>
+  </section>
+  </div>
 
   <section>
     <h2>Zahlungen</h2>
@@ -115,11 +168,37 @@
     <p class="note">Zahlungen siehst nur du. Sie stehen nicht in den PDFs, in der CSV-Tabelle und in der Mail an den Steuerberater. Ausnahme: die Jahresübersicht, wenn du dort das Häkchen setzt.</p>
   </section>
 
+  </div>
+
   <section>
     <h2>Für die Rechnungsstellung</h2>
-    <div class="tw"><table id="bysite"></table></div>
+    <div class="grid2 grid4">
+      <label>Sortieren
+        <select id="bsort">
+          <option value="site">Nach Baustelle, mit Tagen</option>
+          <option value="sum">Nach Baustelle, nur Summen</option>
+          <option value="day">Nach Tagen</option>
+        </select>
+      </label>
+      <label>Baustelle
+        <select id="bsite"></select>
+      </label>
+      <label>Von
+        <input type="date" id="bfrom">
+      </label>
+      <label>Bis
+        <input type="date" id="bto">
+      </label>
+    </div>
+    <div class="tw" style="margin-top:12px"><table id="bysite"></table></div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="go" id="bpdf">Für Rechnung als PDF</button>
+      <button type="button" id="bcsv">Für Rechnung als CSV</button>
+    </div>
+    <p class="msg" id="bmsg" role="status"></p>
   </section>
 
+  <div class="cols">
   <section>
     <h2>Jahresübersicht</h2>
     <div class="grid2">
@@ -144,8 +223,16 @@
 
   <section>
     <h2>Alle Einträge</h2>
-    <div class="tw"><table id="all"></table></div>
+    <label>Sortieren
+      <select id="asort">
+        <option value="day">Nach Tagen</option>
+        <option value="site">Nach Baustelle</option>
+      </select>
+    </label>
+    <div class="tw" style="margin-top:8px"><table id="all"></table></div>
+    <p class="note">Die Reihenfolge gilt auch für „Übersicht als PDF“ und „Tabelle (CSV für Excel)“.</p>
   </section>
+  </div>
 
   <details id="setbox">
     <summary>Einstellungen</summary>
@@ -186,7 +273,7 @@ const msg=(id,t,e)=>{const el=$(id);el.textContent=t;el.className='msg'+(e?' e':
 let reports={}; // "Name|YYYY-MM" -> {employee,month,created,entries:[]}
 try{reports=JSON.parse(localStorage.getItem(LS)||'{}').reports||{}}catch(e){}
 // Standardwerte (auf jedem Gerät vorbelegt, unter Einstellungen änderbar)
-let cfg={taxmail:'i.alberts@stb-bischof.de',firm:'Montagebau Lesch'};
+let cfg={taxmail:'i.alberts@stb-bischof.de',firm:'Montagebau Lesch',bsort:'site',asort:'day',emp:{}}; // emp: Name -> {fest,rate,start,carry,pers}
 try{const c=JSON.parse(localStorage.getItem(LS)||'{}').cfg||{};for(const k in cfg)if(c[k])cfg[k]=c[k]}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports,cfg}))}catch(e){}};
 
@@ -201,6 +288,18 @@ function rows(m){
 }
 const group=(list,key)=>{const g={};for(const e of list){const k=key(e);(g[k]=g[k]||[]).push(e)}return g};
 const sum=l=>l.reduce((a,e)=>a+e.hours,0);
+const siteName=e=>(e.site||'').trim().replace(/\s+/g,' ')||'Ohne Baustelle';
+const siteKey=e=>siteName(e).toLocaleLowerCase('de');
+function bySite(list){
+  const g=new Map();
+  for(const e of list){const k=siteKey(e);if(!g.has(k))g.set(k,{key:k,name:siteName(e),list:[]});g.get(k).list.push(e)}
+  return [...g.values()].sort((a,b)=>a.name.localeCompare(b.name,'de'));
+}
+const sorted=(list,mode)=>mode==='day'?list:bySite(list).flatMap(s=>s.list);
+const zeit=e=>e.from&&e.to?e.from+'–'+e.to:'';
+const safe=s=>s.replace(/[^\wäöüÄÖÜß-]+/g,'_');
+// Kopf- und Fußzeile der Zahlenspalten in PDFs rechtsbündig
+const numAlign=(...cols)=>d=>{if(d.section!=='body'&&cols.includes(d.column.index))d.cell.styles.halign='right'};
 
 function table(el,head,body,foot,numCols){
   el.textContent='';
@@ -208,7 +307,7 @@ function table(el,head,body,foot,numCols){
   head.forEach((h,i)=>{const c=document.createElement('th');c.textContent=h;if(numCols.includes(i))c.className='n';th.append(c)});
   const tb=el.createTBody();
   if(!body.length){const c=tb.insertRow().insertCell();c.colSpan=head.length;c.textContent='Keine Daten für diesen Monat.';c.style.color='var(--mute)'}
-  for(const r of body){const tr=tb.insertRow();if(r.sub)tr.style.color='var(--mute)';(r.cells||r).forEach((v,i)=>{const c=tr.insertCell();c.textContent=String(v).trim();if(r.sub&&!i)c.style.paddingLeft='24px';if(numCols.includes(i))c.className='n'})}
+  for(const r of body){const tr=tb.insertRow();if(r.sub)tr.style.color='var(--mute)';if(r.bold)tr.className='b';(r.cells||r).forEach((v,i)=>{const c=tr.insertCell();c.textContent=String(v).trim();if(r.sub&&!i)c.style.paddingLeft='24px';if(numCols.includes(i))c.className='n'})}
   if(foot){const tf=el.createTFoot().insertRow();foot.forEach((v,i)=>{const c=tf.insertCell();c.textContent=v;if(numCols.includes(i))c.className='n'})}
 }
 
@@ -217,10 +316,10 @@ function empBody(list){
   return Object.keys(g).sort().map(k=>[k,String(new Set(g[k].map(e=>e.date)).size),fh(sum(g[k]))]);
 }
 function siteBody(list){
-  const g=group(list,e=>e.site||'Ohne Baustelle');const out=[];
-  for(const k of Object.keys(g).sort((a,b)=>sum(g[b])-sum(g[a]))){
-    out.push({cells:[k,'',fh(sum(g[k]))]});
-    const ge=group(g[k],e=>e.emp);
+  const out=[];
+  for(const s of bySite(list).sort((a,b)=>sum(b.list)-sum(a.list))){
+    out.push({bold:true,cells:[s.name,'',fh(sum(s.list))]});
+    const ge=group(s.list,e=>e.emp);
     for(const p of Object.keys(ge).sort()){
       const tasks=[...new Set(ge[p].map(e=>e.task).filter(Boolean))].join(', ');
       out.push({sub:true,cells:['   '+p,tasks,fh(sum(ge[p]))]});
@@ -232,7 +331,7 @@ function render(){
   const m=$('month').value, list=rows(m), total=sum(list);
   $('sh').textContent=fh(total);
   $('sm').textContent=new Set(list.map(e=>e.emp)).size;
-  $('ss').textContent=new Set(list.map(e=>e.site)).size;
+  $('ss').textContent=bySite(list).length;
   table($('byemp'),['Mitarbeiter','Tage','Stunden',''],empBody(list).map(r=>[...r,'']),list.length?['Summe','',fh(total),'']:null,[1,2]);
   $('byemp').querySelectorAll('tbody tr').forEach(tr=>{
     const name=tr.cells[0].textContent;if(!tr.cells[3])return;
@@ -243,9 +342,8 @@ function render(){
     d.onclick=()=>empReport(name,false);
     c.append(b,d);
   });
-  table($('bysite'),['Baustelle / Mitarbeiter','Tätigkeiten','Stunden'],siteBody(list),list.length?['Summe','',fh(total)]:null,[2]);
   table($('all'),['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.'],
-    list.map(e=>[fmtD(e.date).slice(0,6),e.emp,e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',fh(e.hours)]),null,[5]);
+    sorted(list,cfg.asort).map(e=>[fmtD(e.date).slice(0,6),e.emp,e.site,e.task,zeit(e),fh(e.hours)]),null,[5]);
   const ul=$('reports');ul.textContent='';
   const keys=Object.keys(reports).sort((a,b)=>reports[b].month.localeCompare(reports[a].month)||a.localeCompare(b));
   if(!keys.length){const li=document.createElement('li');li.className='empty';li.textContent='Noch keine Berichte eingelesen.';ul.append(li)}
@@ -257,8 +355,164 @@ function render(){
     let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Wirklich?';return}delete reports[k];save();render()};
     li.append(s,b);ul.append(li);
   }
-  renderPays();renderYear();
+  renderPays();renderYear();renderBill();renderKonto();
 }
+
+// ---------- Monate nachladen
+const OFFLINE='Du bist nicht angemeldet, online gespeicherte Stunden können fehlen.';
+function monthsBetween(a,b){const out=[];for(let m=a;m<=b&&out.length<600;m=nextMonth(m))out.push(m);return out}
+async function ensure(a,b,force){ // liefert '' oder den Grund, warum Online-Daten fehlen können
+  if(!Cloud.on)return '';
+  if(!Cloud.user)return OFFLINE;
+  const need=monthsBetween(a,b).filter(m=>force||!online[m]);
+  if(!need.length)return '';
+  try{
+    const got=await Cloud.all('entries?select=*&date=gte.'+need[0]+'-01&date=lt.'+nextMonth(need[need.length-1])+'-01&order=date.asc,id.asc');
+    const g=group(got,e=>e.date.slice(0,7));
+    for(const m of need)online[m]=g[m]||[];
+    return '';
+  }catch(e){return (e.net?'Kein Netz':e.message.replace(/\.$/,''))+': Online gespeicherte Stunden können fehlen.'}
+}
+
+// ---------- Rechnungsstellung
+const lastDay=m=>{const[y,mm]=m.split('-').map(Number);return m+'-'+pad(new Date(y,mm,0).getDate())};
+function billMonth(){const m=$('month').value;$('bfrom').value=m+'-01';$('bto').value=lastDay(m)}
+function billRange(){ // null, wenn der Zeitraum nicht stimmt
+  const a=$('bfrom').value,b=$('bto').value;
+  return a&&b&&a<=b&&a>='2000'&&+b.slice(0,4)-+a.slice(0,4)<=10?[a,b]:null;
+}
+function billRows(){
+  const r=billRange();if(!r)return [];
+  return monthsBetween(r[0].slice(0,7),r[1].slice(0,7)).flatMap(rows).filter(e=>e.date>=r[0]&&e.date<=r[1]);
+}
+const billList=()=>billRows().filter(e=>!$('bsite').value||siteKey(e)===$('bsite').value);
+function billTable(list){
+  const t=fh(sum(list));
+  if(cfg.bsort==='sum')return {head:['Baustelle / Mitarbeiter','Tätigkeiten','Stunden'],body:siteBody(list),foot:['Summe','',t],num:2};
+  if(cfg.bsort==='day')return {head:['Datum','Baustelle','Mitarbeiter','Tätigkeit','Zeit','Std.'],body:list.map(e=>({cells:[fmtD(e.date),siteName(e),e.emp,e.task,zeit(e),fh(e.hours)]})),foot:['Summe','','','','',t],num:5};
+  return {head:['Baustelle / Datum','Mitarbeiter','Tätigkeit','Zeit','Std.'],num:4,foot:['Summe','','','',t],
+    body:bySite(list).flatMap(s=>[{bold:true,cells:[s.name,'','','',fh(sum(s.list))]},...s.list.map(e=>({sub:true,cells:['   '+fmtD(e.date),e.emp,e.task,zeit(e),fh(e.hours)]}))])};
+}
+function renderBill(){
+  const all=billRows(),cur=$('bsite').value,opts=bySite(all).map(s=>[s.key,s.name]);
+  if(cur&&!opts.some(o=>o[0]===cur))opts.push([cur,$('bsite').selectedOptions[0].textContent]); // Auswahl nicht still zurücksetzen
+  fillSelect($('bsite'),[['','Alle Baustellen'],...opts],cur);
+  const list=billList(),t=billTable(list);
+  table($('bysite'),t.head,t.body,list.length?t.foot:null,[t.num]);
+  if(!list.length)$('bysite').tBodies[0].rows[0].cells[0].textContent=billRange()?'Keine Stunden in diesem Zeitraum.':'Bitte einen gültigen Zeitraum wählen (Von vor Bis, höchstens 10 Jahre).';
+}
+async function billLoad(force){
+  const r=billRange();if(!r)return 'Der Zeitraum stimmt nicht.';
+  const w=await ensure(r[0].slice(0,7),r[1].slice(0,7),force);render();msg('bmsg',w,!!w);return w;
+}
+$('bsort').onchange=()=>{cfg.bsort=$('bsort').value;save();renderBill()};
+$('asort').onchange=()=>{cfg.asort=$('asort').value;save();render()};
+$('bsite').onchange=()=>{renderBill();msg('bmsg','')};
+$('bfrom').onchange=$('bto').onchange=()=>{renderBill();msg('bmsg','');if(billRange())billLoad()};
+async function billExport(kind){
+  if(!billRange())return msg('bmsg','Bitte einen gültigen Zeitraum wählen.',true);
+  if(kind==='pdf'&&!window.jspdf)return msg('bmsg','PDF-Bibliothek nicht geladen.',true);
+  const warn=await billLoad(),[a,b]=billRange(),list=billList();
+  if(!list.length)return msg('bmsg','Keine Stunden in diesem Zeitraum.'+(warn?' '+warn:''),true);
+  const site=$('bsite').value?$('bsite').selectedOptions[0].textContent:'';
+  const name='Rechnungsstellung_'+a+'_bis_'+b+(site?'_'+safe(site):'')+'.'+kind;
+  if(kind==='csv'){
+    const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+    const lines=[['Baustelle','Datum','Mitarbeiter','Tätigkeit','Von','Bis','Pause (Min.)','Stunden'],
+      ...sorted(list,cfg.bsort).map(e=>[siteName(e),fmtD(e.date),e.emp,e.task,e.from,e.to,e.pause,fh2(e.hours)])];
+    download(new Blob(['\ufeff'+lines.map(c=>c.map(q).join(';')).join('\r\n')],{type:'text/csv'}),name);
+  }else{
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth(),t=billTable(list);
+    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Stunden nach Baustelle',14,20);
+    doc.setFontSize(11);doc.text(fmtD(a)+' bis '+fmtD(b),W-14,20,{align:'right'});
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    let y=28;if(cfg.firm){doc.text('Firma: '+cfg.firm,14,y);y+=5}
+    doc.text(doc.splitTextToSize('Baustelle: '+(site||'Alle'),W-28),14,y);y+=5*doc.splitTextToSize('Baustelle: '+(site||'Alle'),W-28).length;
+    if(warn){doc.setTextColor(179,38,30);doc.text('Achtung: '+warn,14,y);doc.setTextColor(17);y+=5}
+    doc.autoTable({styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
+      headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},
+      showFoot:'lastPage',rowPageBreak:'avoid',margin:{left:14,right:14,bottom:18},startY:y+2,
+      head:[t.head],body:t.body.map(r=>r.cells),foot:[t.foot],columnStyles:{[t.num]:{halign:'right',cellWidth:20}},
+      didParseCell:d=>{numAlign(t.num)(d);if(d.section==='body'&&t.body[d.row.index].bold){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=[244,244,242]}else if(d.section==='body')d.cell.styles.fillColor=[255,255,255]}});
+    const n=doc.getNumberOfPages();
+    for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,290)}
+    download(doc.output('blob'),name);
+  }
+  msg('bmsg','Gespeichert: '+name+(warn?' Achtung: '+warn:''),!!warn);
+}
+$('bpdf').onclick=()=>billExport('pdf');
+$('bcsv').onclick=()=>billExport('csv');
+
+// ---------- Arbeitszeitkonto
+const allNames=()=>{
+  const s=new Set(Object.keys(cfg.emp));
+  for(const p of Object.values(pays))if(!p.deleted)s.add(p.employee);
+  for(const r of Object.values(reports))s.add(r.employee);
+  for(const l of Object.values(online))for(const e of l)if(!e.deleted&&e.employee)s.add(e.employee);
+  return [...s].sort();
+};
+const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
+const sign=v=>(r2(v)>0?'+':'')+fh(r2(v));
+const kontoOk=c=>!!(c&&c.rate>0&&c.fest>=0&&c.start);
+function konto(name,m){ // Monate vom Start bis m
+  const c=cfg.emp[name],soll=c.fest/c.rate;let saldo=c.carry||0,ist=0;
+  const ms=monthsBetween(c.start,m).map(k=>{const h=sum(rows(k).filter(e=>e.emp===name));ist+=h;saldo+=h-soll;return {m:k,ist:h,soll,diff:h-soll,saldo}});
+  const paid=paySum(Object.values(pays).filter(p=>!p.deleted&&p.employee===name&&p.date>=c.start+'-01'&&p.date<=lastDay(m)));
+  return {ms,saldo,open:r2(((c.carry||0)+ist)*c.rate)-paid};
+}
+function renderKonto(){
+  const m=$('month').value,names=allNames();
+  const cur=$('kemp').value;
+  fillSelect($('kemp'),names.length?names.map(n=>[n,n]):[['','Noch keine Mitarbeiter']],cur);
+  if($('kemp').value!==cur)kontoForm();
+  const body=names.map(n=>{
+    const c=cfg.emp[n];
+    if(!kontoOk(c))return {sub:true,cells:[n,'Noch keine Werte','','','','']};
+    if(m<c.start)return {sub:true,cells:[n,'Beginnt '+monthName(c.start),'','','','']};
+    const k=konto(n,m),l=k.ms[k.ms.length-1];
+    return [n,fh(r2(l.soll)),fh(r2(l.ist)),sign(l.diff),sign(k.saldo),eur.format(k.open)];
+  });
+  table($('ksum'),['Mitarbeiter','Soll','Ist','Plus/Minus','Kontostand','Offen'],body,null,[1,2,3,4,5]);
+  if(!names.length)$('ksum').tBodies[0].rows[0].cells[0].textContent='Noch keine Mitarbeiter.';
+  $('ksum').querySelectorAll('tbody td.n').forEach(c=>{if(c.textContent.startsWith('-'))c.classList.add('neg')});
+  const n=$('kemp').value,c=cfg.emp[n],el=$('ktab');
+  if(!kontoOk(c)||m<c.start){el.textContent='';return}
+  const k=konto(n,m);
+  table(el,['Monat','Ist','Soll','Plus/Minus','Kontostand'],
+    [{sub:true,cells:['Übertrag','','','',sign(c.carry||0)]},...k.ms.map(r=>[monthName(r.m),fh(r2(r.ist)),fh(r2(r.soll)),sign(r.diff),sign(r.saldo)])],null,[1,2,3,4]);
+  el.querySelectorAll('tbody td.n').forEach(x=>{if(x.textContent.startsWith('-'))x.classList.add('neg')});
+}
+async function kontoLoad(force){
+  const m=$('month').value,st=Object.values(cfg.emp).filter(kontoOk).map(c=>c.start).filter(s=>s<=m).sort()[0];
+  if(!st)return msg('kmsg','');
+  msg('kmsg','Lädt …');
+  const w=await ensure(st,m,force);render();
+  if(m===$('month').value)msg('kmsg',w,!!w);
+}
+function kontoForm(){
+  const c=cfg.emp[$('kemp').value]||{},f=v=>v===undefined||v===null?'':String(v).replace('.',',');
+  $('kfest').value=f(c.fest);$('krate').value=f(c.rate);$('kstart').value=c.start||'';$('kcarry').value=f(c.carry);$('kpers').value=c.pers||'';
+}
+function parseNum(t){ // "28,83", "-3", "1.200,50"
+  t=t.replace(/[\s€]/g,'').replace(/[−–]/g,'-');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');
+  return /^[+-]?\d+(\.\d{1,2})?$/.test(t)?+t:null;
+}
+$('kemp').onchange=()=>{renderKonto();kontoForm();msg('kfmsg','')};
+$('kbox').ontoggle=()=>{if($('kbox').open)kontoForm()};
+$('kform').onsubmit=ev=>{
+  ev.preventDefault();
+  const n=$('kemp').value,bad=(id,t)=>{$(id).focus();msg('kfmsg',t,true)};
+  if(!n)return msg('kfmsg','Es gibt noch keinen Mitarbeiter mit Stunden oder Zahlungen.',true);
+  const fest=parseNum($('kfest').value),rate=parseNum($('krate').value),carry=$('kcarry').value.trim()?parseNum($('kcarry').value):0;
+  const start=$('kstart').value,pers=$('kpers').value.trim();
+  if(fest===null||fest<0)return bad('kfest','Bitte den Festlohn eintragen, z. B. 200 oder 200,00.');
+  if(rate===null||rate<=0)return bad('krate','Bitte den Stundenlohn eintragen, z. B. 25 oder 25,00.');
+  if(!/^20\d\d-\d\d$/.test(start))return bad('kstart','Bitte den Monat wählen, in dem das Konto beginnt.');
+  if(carry===null)return bad('kcarry','Der Übertrag ist keine gültige Zahl, z. B. 12,5 oder -3.');
+  if(pers&&!/^\d{1,8}$/.test(pers))return bad('kpers','Die Personalnummer darf nur Ziffern enthalten.');
+  cfg.emp[n]={fest,rate,start,carry,pers:pers&&pers.padStart(5,'0')};save();kontoForm();
+  msg('kfmsg','Gespeichert für '+n+'.');render();kontoLoad();
+};
 
 // ---------- Jahresübersicht
 const yMonths=y=>MON.map((_,i)=>y+'-'+pad(i+1));
@@ -403,10 +657,7 @@ function renderPays(){
   const m=$('month').value,y=m.slice(0,4);
   const all=Object.values(pays).filter(p=>!p.deleted);
   const list=all.filter(p=>p.date.startsWith(m)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.employee.localeCompare(b.employee));
-  const names=new Set(all.map(p=>p.employee));
-  for(const r of Object.values(reports))names.add(r.employee);
-  for(const l of Object.values(online))for(const e of l)if(e.employee)names.add(e.employee);
-  $('pemps').replaceChildren(...[...names].sort().map(n=>{const o=document.createElement('option');o.value=n;return o}));
+  $('pemps').replaceChildren(...allNames().map(n=>{const o=document.createElement('option');o.value=n;return o}));
   $('ptitle').textContent='Zahlungen im '+monthName(m);
   const ul=$('plist');ul.textContent='';
   if(!list.length){const li=document.createElement('li');li.className='empty';li.textContent='Keine Zahlungen in diesem Monat.';ul.append(li)}
@@ -424,7 +675,7 @@ function renderPays(){
     let armed=false;del.onclick=()=>{
       if(!armed){armed=true;del.textContent='Wirklich?';return}
       pays[p.id]={...pays[p.id],deleted:true,ts:Date.now(),dirty:true};savePays();if(payEdit===p.id)payReset();
-      msg('pmsg','Zahlung gelöscht.');renderPays();syncPays()};
+      msg('pmsg','Zahlung gelöscht.');renderPays();renderKonto();syncPays()};
     box.append(ed,del);li.append(t,box);ul.append(li);
   }
   const g=group(all,p=>p.employee);
@@ -456,7 +707,7 @@ async function syncPays(){
       :e.status===404?'Zahlungen sind nur auf diesem Gerät gespeichert: Die Tabelle „payments“ fehlt noch in Supabase (zahlungen.sql ausführen).'
       :'Zahlungen sind nur auf diesem Gerät gespeichert. Übertragung nicht möglich: '+e.message;
   }
-  payBusy=false;renderPays();renderYear();
+  payBusy=false;renderPays();renderYear();renderKonto();
   if(!paySync&&Object.values(pays).some(p=>p.dirty))syncPays();
 }
 $('pform').onsubmit=ev=>{
@@ -468,7 +719,7 @@ $('pform').onsubmit=ev=>{
   const id=payEdit||'z'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   pays[id]={id,employee,date,amount,note:$('pnote').value.trim(),deleted:false,ts:Date.now(),dirty:true};
   const ok=savePays();
-  $('month').value=date.slice(0,7);payReset();render();
+  $('month').value=date.slice(0,7);payReset();billMonth();render();kontoLoad();
   msg('pmsg',ok?'Gespeichert: '+eur.format(amount)+' an '+employee+' am '+fmtD(date)+'.':'Der Speicher des Browsers ist voll oder gesperrt. Die Zahlung geht beim Schließen verloren.',!ok);
   if(Cloud.user&&!online[$('month').value])load([$('month').value]);else syncPays();
 };
@@ -503,17 +754,17 @@ $('impfile').onchange=async ev=>{
       ok.push(j.employee+' '+monthName(j.month));last=j.month;
     }catch(e){bad++}
   }
-  save();if(last)$('month').value=last;payReset();render();syncPays();
+  save();if(last)$('month').value=last;payReset();billMonth();render();kontoLoad();syncPays();
   msg('impmsg',(ok.length?'Eingelesen: '+ok.join(', ')+'.':'')+(bad?' '+bad+' Datei(en) waren keine Stundenberichte.':''),bad&&!ok.length);
 };
-$('month').onchange=()=>{if(!$('month').value)$('month').value=today().slice(0,7);if(!payEdit)$('pdate').value=payDefaultDate();render();if(Cloud.user&&!online[$('month').value])load([$('month').value])};
+$('month').onchange=()=>{if(!$('month').value)$('month').value=today().slice(0,7);if(!payEdit)$('pdate').value=payDefaultDate();billMonth();msg('bmsg','');render();kontoLoad();if(Cloud.user&&!online[$('month').value])load([$('month').value])};
 
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 function empPdf(name,m){
   const list=rows(m).filter(e=>e.emp===name), total=sum(list);
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
   const st={styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
-    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},margin:{left:14,right:14}};
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},showFoot:'lastPage',margin:{left:14,right:14,bottom:18}};
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Stundennachweis',14,20);
   doc.setFontSize(12);doc.text(monthName(m),W-14,20,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(10);
@@ -523,7 +774,7 @@ function empPdf(name,m){
   doc.autoTable({...st,startY:y+2,head:[['Datum','Baustelle','Tätigkeit','Zeit','Pause','Std.']],
     body:list.map(e=>[WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date),e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',e.pause?String(e.pause):'',fh(e.hours)]),
     foot:[['Summe','','',days+(days===1?' Tag':' Tage'),'',fh(total)]],
-    columnStyles:{0:{cellWidth:28},3:{cellWidth:22},4:{halign:'right',cellWidth:14},5:{halign:'right',cellWidth:14}}});
+    columnStyles:{0:{cellWidth:28},3:{cellWidth:22},4:{halign:'right',cellWidth:16},5:{halign:'right',cellWidth:16}},didParseCell:numAlign(4,5)});
   y=doc.lastAutoTable.finalY+8;doc.setFont('helvetica','bold');doc.setFontSize(11);
   doc.text('Arbeitsstunden gesamt: '+fh(total)+' Std. an '+days+(days===1?' Tag':' Tagen'),14,y);
   y+=24;if(y>275){doc.addPage();y=40}
@@ -537,7 +788,8 @@ async function empReport(name,share){
   if(!window.jspdf)return msg('empmsg','PDF-Bibliothek nicht geladen.',true);
   const m=$('month').value;
   const r=empPdf(name,m);
-  const fname='Stunden_'+m+'_'+name.replace(/[^\wäöüÄÖÜß-]+/g,'_')+'.pdf';
+  const pers=(cfg.emp[name]||{}).pers;
+  const fname=m+(pers?'_PersNr'+pers+'_Arbeitszeitnachweis':'_Arbeitszeitnachweis_'+safe(name))+'.pdf';
   if(!share){download(r.blob,fname);return msg('empmsg','Gespeichert: '+fname)}
   const to=cfg.taxmail;
   if(!to){$('setbox').open=true;$('taxmail').focus();return msg('empmsg','Bitte zuerst unten bei Einstellungen die E-Mail des Steuerberaters eintragen.',true)}
@@ -559,7 +811,7 @@ $('csv').onclick=()=>{
   const m=$('month').value,list=rows(m);
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const lines=[['Datum','Mitarbeiter','Baustelle','Tätigkeit','Von','Bis','Pause (Min.)','Stunden'].map(q).join(';')];
-  for(const e of list)lines.push([fmtD(e.date),e.emp,e.site,e.task,e.from,e.to,e.pause,fh(e.hours)].map(q).join(';'));
+  for(const e of sorted(list,cfg.asort))lines.push([fmtD(e.date),e.emp,e.site,e.task,e.from,e.to,e.pause,fh2(e.hours)].map(q).join(';'));
   download(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'}),'Stunden_'+m+'.csv');
   msg('expmsg','Gespeichert: Stunden_'+m+'.csv');
 };
@@ -568,18 +820,19 @@ $('pdf').onclick=()=>{
   const m=$('month').value,list=rows(m),total=sum(list);
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth();
   const st={styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
-    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},margin:{left:14,right:14}};
+    headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},showFoot:'lastPage',margin:{left:14,right:14,bottom:18}};
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Monatsübersicht Stunden',14,20);
   doc.setFontSize(12);doc.text(monthName(m),W-14,20,{align:'right'});
   doc.setFontSize(12);doc.text('Lohnabrechnung',14,32);
-  doc.autoTable({...st,startY:35,head:[['Mitarbeiter','Tage','Stunden']],body:empBody(list),foot:[['Summe','',fh(total)]],columnStyles:{1:{halign:'right'},2:{halign:'right'}}});
+  doc.autoTable({...st,startY:35,head:[['Mitarbeiter','Tage','Stunden']],body:empBody(list),foot:[['Summe','',fh(total)]],columnStyles:{1:{halign:'right',cellWidth:30},2:{halign:'right',cellWidth:30}},didParseCell:numAlign(1,2)});
   let y=doc.lastAutoTable.finalY+10;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Rechnungsstellung nach Baustelle',14,y);
   doc.autoTable({...st,startY:y+3,head:[['Baustelle / Mitarbeiter','Tätigkeiten','Stunden']],
-    body:siteBody(list).map(r=>r.cells),foot:[['Summe','',fh(total)]],columnStyles:{2:{halign:'right'}},
-    didParseCell:d=>{if(d.section==='body'&&!String(d.row.raw[0]).startsWith('   '))d.cell.styles.fontStyle='bold'}});
-  doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Alle Einträge',14,20);
-  doc.autoTable({...st,startY:23,head:[['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.']],
-    body:list.map(e=>[fmtD(e.date),e.emp,e.site,e.task,e.from&&e.to?e.from+'–'+e.to:'',fh(e.hours)]),columnStyles:{5:{halign:'right'}}});
+    body:siteBody(list).map(r=>r.cells),foot:[['Summe','',fh(total)]],columnStyles:{2:{halign:'right',cellWidth:30}},
+    didParseCell:d=>{numAlign(2)(d);if(d.section==='body'&&!String(d.row.raw[0]).startsWith('   '))d.cell.styles.fontStyle='bold'}});
+  y=doc.lastAutoTable.finalY+10;if(y>240){doc.addPage();y=20}
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Alle Einträge'+(cfg.asort==='site'?' nach Baustelle':''),14,y);
+  doc.autoTable({...st,startY:y+3,head:[['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.']],
+    body:sorted(list,cfg.asort).map(e=>[fmtD(e.date),e.emp,e.site,e.task,zeit(e),fh(e.hours)]),columnStyles:{5:{halign:'right'}},didParseCell:numAlign(5)});
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text('Erstellt am '+fmtD(today())+'  ·  Seite '+i+' von '+n,14,290)}
   download(doc.output('blob'),'Monatsuebersicht_'+m+'.pdf');msg('expmsg','Gespeichert: Monatsuebersicht_'+m+'.pdf');
@@ -645,7 +898,7 @@ function showOnline(){
   $('online').hidden=!Cloud.on;
   if(!Cloud.on){$('impbox').open=true;return}
   $('loginbox').hidden=!!Cloud.user;$('todaybox').hidden=!Cloud.user;
-  if(Cloud.user)load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user)yearLoad()});
+  if(Cloud.user)load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user){yearLoad();kontoLoad();billLoad()}});
 }
 $('lform').onsubmit=async ev=>{
   ev.preventDefault();
@@ -659,13 +912,14 @@ $('forgot').onclick=async()=>{
   catch(e){msg('lmsg',e.message,true)}
 };
 $('logout').onclick=()=>{Cloud.logout();online={};render();showOnline()};
-$('reload').onclick=()=>load([$('month').value,$('day').value.slice(0,7)]);
+$('reload').onclick=()=>load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user){yearLoad();kontoLoad(true);billLoad(true)}});
 $('day').onchange=()=>{if(!$('day').value)$('day').value=today();load([$('day').value.slice(0,7)])};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Cloud.user)load([$('month').value,$('day').value.slice(0,7)])});
 
 $('month').value=today().slice(0,7);
 $('day').value=today();
-payReset();render();showOnline();
+$('bsort').value=cfg.bsort;$('asort').value=cfg.asort;billMonth();
+payReset();render();kontoForm();if(!Cloud.user)kontoLoad();showOnline();
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
