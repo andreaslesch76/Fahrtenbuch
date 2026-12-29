@@ -9,6 +9,24 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<style>
+.uhr{background:var(--plane);margin:0 -16px 16px;padding:16px}
+.uhr.an{background:var(--yel);color:#111}
+.uhr [hidden]{display:none}
+#uhrzeit{font-size:clamp(60px,18vw,92px);line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.uhr p{margin:0}
+#uhrwas{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.uhr form{margin-top:12px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.uhr .row{margin-top:14px}
+.uhr .row button{min-height:56px;font-size:18px}
+.uhr.an button{border-color:#111;color:#111;background:#fff}
+.uhr.an button.ende{background:#111;color:#fff}
+.uhr.an button.del{border-color:#b3261e;color:#b3261e}
+.uhr.an input{background:#fff;color:#111;border-color:#77776f;color-scheme:light}
+.uhr.an .msg.e{color:#8c1d18;font-weight:700}
+.uhr .msg{margin-top:10px;min-height:0}
+@media(min-width:792px){.uhr{margin:0 0 16px;border-radius:4px}}
+</style>
 </head>
 <body>
 <header>
@@ -22,6 +40,38 @@
   <div class="banner" id="remind" hidden>
     <span id="remindtxt"></span>
     <button type="button" id="remindbtn">Jetzt senden</button>
+  </div>
+
+  <div class="uhr" id="uhr">
+    <div id="uhrzeit" role="timer">0:00</div>
+    <p id="uhrwas"></p>
+    <p id="uhrwo"></p>
+    <form id="uf" novalidate>
+      <label class="full" id="usbox">Baustelle
+        <input type="text" id="us" list="sites" placeholder="z. B. Neubau Müller, Köln" autocomplete="off">
+      </label>
+      <label id="utbox">Tätigkeit
+        <input type="text" id="ut" list="tasks" placeholder="z. B. Trockenbau" autocomplete="off">
+      </label>
+      <label id="ubbox"><span id="ublab">Beginn (leer = jetzt)</span>
+        <input type="time" id="ub">
+      </label>
+      <label id="uebox">Feierabend um
+        <input type="time" id="ue">
+      </label>
+      <label id="upbox">Pause (Min.)
+        <input type="number" id="up" inputmode="numeric" min="0" step="1">
+      </label>
+    </form>
+    <p class="msg" id="umsg" role="status"></p>
+    <div class="row">
+      <button type="submit" form="uf" class="go" id="ustart">Start</button>
+      <button type="button" class="ende" id="uende">Ende</button>
+      <button type="button" id="upause">Pause</button>
+      <button type="button" id="uedit">Ändern</button>
+      <button type="button" id="uback">Abbrechen</button>
+      <button type="button" class="del" id="udel">Verwerfen</button>
+    </div>
   </div>
 
   <div class="plane">
@@ -81,7 +131,7 @@
           <button type="button" class="del" id="del" hidden>Löschen</button>
         </div>
       </form>
-      <p class="note">Von/Bis und Pause rechnen die Stunden aus. Du kannst die Stunden auch direkt eintragen. Mehrere Baustellen am Tag: einfach mehrmals speichern.</p>
+      <p class="note">Nachtragen oder ändern: Von/Bis und Pause rechnen die Stunden aus. Du kannst die Stunden auch direkt eintragen. Mehrere Baustellen am Tag: einfach mehrmals speichern.</p>
     </div>
   </section>
 
@@ -196,8 +246,8 @@ const addMonth=(m,k)=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,m
 const newId=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // Datenmodell (sync-fähig: jede Zeile hat id + ts; gelöschte Zeilen bleiben als deleted:true)
-let data={entries:{},notes:{},settings:{name:'',mail:DEFAULT_MAIL,device:''},sent:{},pushed:{},pullMarks:{}};
-function readLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){data.entries=j.entries||{};data.settings=Object.assign(data.settings,j.settings||{});data.sent=j.sent||{};data.pushed=j.pushed||{};data.notes=j.notes||{};data.pullMarks=j.pullMarks||{}}}catch(e){}
+let data={entries:{},notes:{},settings:{name:'',mail:DEFAULT_MAIL,device:''},sent:{},pushed:{},pullMarks:{},run:null};
+function readLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){data.entries=j.entries||{};data.settings=Object.assign(data.settings,j.settings||{});data.sent=j.sent||{};data.pushed=j.pushed||{};data.notes=j.notes||{};data.pullMarks=j.pullMarks||{};data.run=j.run&&+j.run.von>0?j.run:null}}catch(e){}
   if(!data.settings.device){data.settings.device='d'+Math.random().toString(36).slice(2,10);writeLocal()}}
 function writeLocal(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
 
@@ -328,7 +378,7 @@ function renderLists(){
     const dl=$(id);dl.textContent='';for(const k of Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,40)){const o=document.createElement('option');o.value=k;dl.append(o)}};
   fill('sites','site');fill('tasks','task');
 }
-function renderAll(){renderCal();renderDay();renderMonth();renderRemind();renderLists();
+function renderAll(){renderCal();renderDay();renderMonth();renderRemind();renderLists();renderUhr();
   $('who').textContent=data.settings.name?data.settings.name:'Arbeitsstunden erfassen'}
 
 // ---------- Formular
@@ -394,6 +444,102 @@ $('del').addEventListener('click',()=>{
 });
 $('prev').addEventListener('click',()=>{month=addMonth(month,-1);day=month+'-01';resetForm();renderAll()});
 $('next').addEventListener('click',()=>{month=addMonth(month,1);day=month+'-01';resetForm();renderAll()});
+
+// ---------- Start / Pause / Ende. Die laufende Arbeit liegt nur auf diesem Gerät, erst mit „Ende“ entsteht ein Eintrag.
+// data.run={von,site,task,pauseMs,pauseSeit}
+let umode='', udelArmed=false;
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const at=(d,t)=>new Date(d+'T'+t).getTime();
+const runDay=r=>ymd(new Date(r.von));
+const pauseMin=(r,now)=>Math.round(((r.pauseMs||0)+(r.pauseSeit?Math.max(0,now-r.pauseSeit):0))/6e4);
+function tickUhr(){
+  const r=data.run,min=r?Math.max(0,((r.pauseSeit||Date.now())-r.von-(r.pauseMs||0))/6e4):Math.round(ofDay(today()).reduce((a,e)=>a+e.hours,0)*60);
+  const s=Math.floor(min/60)+':'+pad(Math.floor(min%60));
+  if($('uhrzeit').textContent!==s)$('uhrzeit').textContent=s;
+}
+function renderUhr(){
+  const r=data.run,alt=r&&runDay(r)!==today();
+  if(!r)umode='';
+  $('uhr').classList.toggle('an',!!r&&!r.pauseSeit);
+  $('uhrwas').textContent=r?r.site+(r.pauseSeit?' (Pause)':''):'Stunden heute';
+  $('uhrwo').textContent=r?[r.task,'seit '+(alt?fmtD(runDay(r))+', ':'')+hm(r.von)+' Uhr',r.pauseSeit?'Pause seit '+hm(r.pauseSeit)+' Uhr':pauseMin(r,Date.now())?'Pause '+pauseMin(r,Date.now())+' Min.':''].filter(Boolean).join(' · '):'';
+  const show=(id,on)=>{$(id).hidden=!on},edit=umode==='edit',end=umode==='ende';
+  show('uf',!r||edit||end);
+  for(const i of['usbox','utbox','ubbox'])show(i,!r||edit);
+  for(const i of['uebox','upbox'])show(i,end);
+  $('ublab').textContent=edit?'Beginn':'Beginn (leer = jetzt)';
+  show('ustart',!r||edit||end);$('ustart').textContent=!r?'Start':'Speichern';
+  show('uende',r&&!umode);show('upause',r&&!umode);show('uedit',r&&!umode);
+  $('upause').textContent=r&&r.pauseSeit?'Weiter':'Pause';
+  show('uback',!!umode);show('udel',edit||end);
+  $('udel').textContent=udelArmed?'Wirklich verwerfen?':'Verwerfen';
+  tickUhr();
+}
+function vorschlagUhr(){
+  const p=live().sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  $('us').value=p?p.site||'':'';$('ut').value=p?p.task||'':'';$('ub').value='';
+}
+function modusUhr(m){umode=m;udelArmed=false;renderUhr()}
+function frageEnde(text){
+  const r=data.run,alt=runDay(r)!==today();
+  // Wer am Vortag nur auf „Pause“ getippt hat, hatte da vermutlich Feierabend
+  $('ue').value=alt?(r.pauseSeit&&ymd(new Date(r.pauseSeit))===runDay(r)?hm(r.pauseSeit):''):hm(Date.now());
+  $('up').value=alt?Math.round((r.pauseMs||0)/6e4):pauseMin(r,Date.now());
+  modusUhr('ende');msg('umsg',text);
+}
+function beende(bis,pause){
+  const r=data.run,d=runDay(r),a=toMin(hm(r.von)),b=toMin(hm(bis));
+  const hours=Math.round((b-a-pause)/60*100)/100;
+  const ent={date:d,site:r.site,task:r.task||'',from:hm(r.von),to:hm(bis),pause,hours,ts:Date.now()};
+  data.entries[newId()]=ent;data.run=null;writeLocal();
+  if(!editing){day=d;month=d.slice(0,7);if(!$('hours').value&&!$('to').value)resetForm()}
+  umode='';vorschlagUhr();renderAll();
+  msg('umsg','Gespeichert: '+fmtD(d)+', '+ent.from+'–'+ent.to+(pause?', Pause '+pause+' Min.':'')+', '+fh(hours)+' Std. '+ent.site+'. Zum Ändern unten auf den Eintrag tippen.');
+  syncSoon();
+}
+$('uf').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const r=data.run,now=Date.now();
+  if(umode==='ende'){
+    const t=$('ue').value,p=Math.round(parseFloat($('up').value)||0),d=runDay(r);
+    if(!t)return msg('umsg','Bitte eintragen, wann Feierabend war.',true);
+    if(toMin(t)<=toMin(hm(r.von)))return msg('umsg','Der Feierabend muss nach '+hm(r.von)+' Uhr liegen. Bei Arbeit über Mitternacht: hier 23:59 eintragen und den Rest beim nächsten Tag nachtragen.',true);
+    if(at(d,t)>now)return msg('umsg','Der Feierabend liegt in der Zukunft.',true);
+    if(p<0||p>=toMin(t)-toMin(hm(r.von)))return msg('umsg','Die Pause ist länger als die Arbeitszeit.',true);
+    return beende(at(d,t),p);
+  }
+  const site=$('us').value.trim(),task=$('ut').value.trim(),t=$('ub').value;
+  if(!site){$('us').focus();return msg('umsg','Bitte die Baustelle eintragen.',true)}
+  let von=r?r.von:Math.floor(now/6e4)*6e4;
+  if(t&&!(r&&t===hm(r.von)))von=at(r?runDay(r):today(),t);
+  if(von>now)return msg('umsg','Der Beginn liegt in der Zukunft.',true);
+  if(r&&(r.pauseSeit||now)-von<(r.pauseMs||0))return msg('umsg','Die Pause wäre dann länger als die Arbeitszeit.',true);
+  data.run={pauseMs:0,pauseSeit:null,...(r||{}),von,site,task};
+  writeLocal();modusUhr('');msg('umsg',r?'Geändert.':'');
+});
+$('uende').addEventListener('click',()=>{
+  const r=data.run,now=Date.now();if(!r)return;
+  if(runDay(r)!==today())return frageEnde('Die Arbeit läuft noch vom '+fmtD(runDay(r))+'. Wann war Feierabend?');
+  const min=toMin(hm(now))-toMin(hm(r.von)),p=pauseMin(r,now);
+  if(min<1){data.run=null;writeLocal();vorschlagUhr();modusUhr('');return msg('umsg','Weniger als eine Minute, nichts gespeichert.')}
+  if(p>=min)return frageEnde('Die Pause ist so lang wie die Arbeitszeit. Bitte prüfen.');
+  beende(now,p);
+});
+$('upause').addEventListener('click',()=>{
+  const r=data.run,now=Date.now();if(!r)return;
+  if(r.pauseSeit){r.pauseMs=(r.pauseMs||0)+Math.max(0,now-r.pauseSeit);r.pauseSeit=null}else r.pauseSeit=now;
+  writeLocal();msg('umsg','');renderUhr();
+});
+$('uedit').addEventListener('click',()=>{const r=data.run;if(!r)return;$('us').value=r.site;$('ut').value=r.task||'';$('ub').value=hm(r.von);msg('umsg','');modusUhr('edit')});
+$('uback').addEventListener('click',()=>{msg('umsg','');modusUhr('')});
+$('udel').addEventListener('click',()=>{
+  if(!udelArmed){udelArmed=true;return renderUhr()}
+  data.run=null;writeLocal();vorschlagUhr();modusUhr('');msg('umsg','Verworfen, nichts gespeichert.');
+});
+setInterval(tickUhr,1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')renderUhr()});
+// App und Browser können gleichzeitig offen sein
+addEventListener('storage',ev=>{if(ev.key===LS){readLocal();renderAll()}});
 
 // ---------- Einstellungen
 $('sname').addEventListener('input',()=>{data.settings.name=$('sname').value.trim();writeLocal();$('who').textContent=data.settings.name||'Arbeitsstunden erfassen'});
@@ -646,7 +792,7 @@ $('restfile').addEventListener('change',async ev=>{
 // ---------- Start
 readLocal();
 $('sname').value=data.settings.name;$('smail').value=data.settings.mail||DEFAULT_MAIL;
-resetForm();renderAll();
+resetForm();vorschlagUhr();renderAll();
 (async()=>{
   const link=Cloud.on?await Cloud.fromLink():null;
   if(link&&link.user&&link.type==='recovery'){syncStatus();openPw(true);return}
