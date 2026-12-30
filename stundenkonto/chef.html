@@ -36,7 +36,7 @@ td.neg{color:var(--err)}
 <body data-app="chef">
 <header>
   <h1>Stunden Chef</h1>
-  <div class="sub"><span class="fassung" title="Installierte Fassung">v7</span></div>
+  <div class="sub"><span class="fassung" title="Installierte Fassung">v8</span></div>
 </header>
 <nav aria-label="Menü"><div><button type="button" data-t="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Übersicht</button><button type="button" data-t="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Planung</button><button type="button" data-t="std"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Stunden</button><button type="button" data-t="lohn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 11h6M7 13.500h5"/></svg>Lohn</button><button type="button" data-t="abr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Abrechnen</button><button type="button" data-t="betr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M8 21v-8h8v8M8 17h8"/></svg>Betrieb</button></div></nav>
 <main>
@@ -385,6 +385,10 @@ td.neg{color:var(--err)}
     <label class="full">Baustelle
       <select id="lxsite"></select>
     </label>
+    <div class="full" id="lxwahl" role="group" aria-label="Tage übertragen" hidden>
+      <label class="lxalle"><input type="checkbox" id="lxalle"> <span>Alle offenen Tage übertragen</span></label>
+      <ul id="lxtage"></ul>
+    </div>
     <div class="full">
       <label>Kunde in Lexware
         <input type="search" id="lxkunde" placeholder="Mindestens 3 Buchstaben eintippen">
@@ -398,7 +402,7 @@ td.neg{color:var(--err)}
       <textarea id="lxtext" rows="4" maxlength="2000"></textarea>
     </label>
     <p class="full" id="lxsumme" style="margin:0;font-weight:700"></p>
-    <p class="full note" style="margin:0">Übertragen werden nur offene Stunden. In Lexware entsteht ein Entwurf, verschickt wird nichts.</p>
+    <p class="full note" style="margin:0">Übertragen werden nur die angekreuzten Tage. In Lexware entsteht ein Entwurf, verschickt wird nichts.</p>
     <p class="msg full" id="lxmsg" role="status"></p>
     <div class="row">
       <button type="submit" class="go" id="lxgo">Entwurf anlegen</button>
@@ -713,14 +717,34 @@ const lEur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).f
 let lk=null,lsuch=0,lzeit=0,lweg=[]; // gewählter Kunde, Nummer der letzten Suche, Wartezeit, übertragene Einträge
 const lOffen=()=>billRows().filter(e=>!e.billed&&siteKey(e)===$('lxsite').value);
 $('blex').hidden=!(DEMO||(window.STUNDEN_CONFIG||{}).lexware);
+let lListe=[],lAus=new Set(),lAuto=''; // offene Einträge im Fenster, davon abgewählte, zuletzt selbst erzeugter Text
+const lGew=()=>lListe.filter(e=>!lAus.has(e));
+function lVorschlag(){
+  const l=lGew();if(!l.length)return '';
+  const d=[...new Set(l.map(e=>e.date))].sort(),t=[...new Set(l.map(e=>(e.task||'').trim()).filter(Boolean))];
+  return [siteName(l[0])+', '+(lAus.size&&d.length>1&&d.length<=10?d.map(fmtD).join(', '):spanne(l)),t.join(', ')].filter(Boolean).join('\n');
+}
+function lHaken(){const n=lGew().length;$('lxalle').checked=n>0&&n===lListe.length;$('lxalle').indeterminate=n>0&&n<lListe.length}
+function lGeklickt(){
+  const selbst=$('lxtext').value===lAuto;lAuto=lVorschlag();if(selbst)$('lxtext').value=lAuto;
+  lHaken();lStand();msg('lxmsg',selbst?'':'Den Text hast du selbst geändert. Bitte prüfen, ob er noch zu den Tagen passt.');
+}
+function lTage(){
+  $('lxwahl').hidden=!lListe.length;
+  $('lxtage').replaceChildren(...lListe.map(e=>{
+    const i=Neu.el('input',{type:'checkbox',checked:!lAus.has(e)});
+    i.onchange=()=>{i.checked?lAus.delete(e):lAus.add(e);lGeklickt()};
+    return Neu.el('li',{},Neu.el('label',{},i,Neu.el('span',{},Neu.el('b',{textContent:WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date)+' · '+e.emp}),Neu.el('span',{className:'lxt',textContent:e.task||''})),Neu.el('b',{textContent:fh(e.hours)+' Std.'})));
+  }));lHaken();
+}
+$('lxalle').onchange=()=>{lAus=new Set($('lxalle').checked?[]:lListe);lTage();lGeklickt()};
 function lStand(){
-  const h=Math.round(sum(lOffen())*100)/100,s=parseNum($('lxsatz').value),n=Math.round(h*(s||0)*100)/100;
+  const h=Math.round(sum(lGew())*100)/100,s=parseNum($('lxsatz').value),n=Math.round(h*(s||0)*100)/100;
   $('lxsumme').textContent=fh(h)+' Std.'+(s>0?' × '+lEur(s)+' = '+lEur(n)+' netto, '+lEur(Math.round(n*119)/100)+' mit 19 % USt.':'');
 }
 function lWahl(k){lk=k;$('lxkunde').value=k?k.name:'';$('lxkl').replaceChildren()}
 function lSite(){
-  const l=lOffen(),t=[...new Set(l.map(e=>(e.task||'').trim()).filter(Boolean))];
-  $('lxtext').value=l.length?[siteName(l[0])+', '+spanne(l),t.join(', ')].filter(Boolean).join('\n'):'';
+  lListe=lOffen().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);lAus=new Set();lTage();$('lxtext').value=lAuto=lVorschlag();
   lWahl(((cfg.lex||{}).kunden||{})[$('lxsite').value]||null);lStand();msg('lxmsg','');
 }
 $('blex').onclick=()=>{
@@ -747,8 +771,9 @@ $('lxkunde').oninput=()=>{
 };
 $('lxform').onsubmit=async ev=>{
   ev.preventDefault();if($('lxgo').disabled)return;
-  const l=lOffen(),satz=parseNum($('lxsatz').value),key=$('lxsite').value;
-  if(!key||!l.length)return msg('lxmsg','Bitte die Baustelle wählen.',true);
+  const l=lGew(),satz=parseNum($('lxsatz').value),key=$('lxsite').value;
+  if(!key||!lListe.length)return msg('lxmsg','Bitte die Baustelle wählen.',true);
+  if(!l.length)return msg('lxmsg','Bitte mindestens einen Tag ankreuzen.',true);
   if(!lk)return msg('lxmsg','Bitte den Kunden suchen und antippen.',true);
   if(!satz||satz<=0||satz>=1000)return msg('lxmsg','Bitte den Stundensatz eintragen, z. B. 55.',true);
   const d=l.map(e=>e.date).sort(),h=Math.round(sum(l)*100)/100;
