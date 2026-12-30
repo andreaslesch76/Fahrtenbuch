@@ -26,13 +26,17 @@ td.neg{color:var(--err)}
 #bcards li>button,#bdl li>button{padding:12px 8px}
 #bcards .r,#bdl .r{font-size:14px}
 #bcards .t,#bdl .t{white-space:normal;overflow-wrap:anywhere}
+#bdl li.tag{display:flex;align-items:stretch;gap:4px}
+#bdl li.tag>button{flex:1 1 0;min-width:0}
+#bdl .hak{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 92px;padding:8px 0;font-size:13px;cursor:pointer}
+#bdl .hak input{width:26px;height:26px;min-height:0;margin:0;flex:none;cursor:pointer}
 </style>
 <link rel="stylesheet" href="seiten.css">
 </head>
 <body data-app="chef">
 <header>
   <h1>Stunden Chef</h1>
-  <div class="sub"><span class="fassung" title="Installierte Fassung">v6</span></div>
+  <div class="sub"><span class="fassung" title="Installierte Fassung">v7</span></div>
 </header>
 <nav aria-label="Menü"><div><button type="button" data-t="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Übersicht</button><button type="button" data-t="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Planung</button><button type="button" data-t="std"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Stunden</button><button type="button" data-t="lohn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 11h6M7 13.500h5"/></svg>Lohn</button><button type="button" data-t="abr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Abrechnen</button><button type="button" data-t="betr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M8 21v-8h8v8M8 17h8"/></svg>Betrieb</button></div></nav>
 <main>
@@ -372,6 +376,7 @@ td.neg{color:var(--err)}
   <div class="tw"><table id="bdemp"></table></div>
   <div id="bdact" style="margin-top:16px"></div>
   <h3>Alle Tage</h3>
+  <p class="note" style="margin:0 0 8px">Schon berechnet oder im Festpreis enthalten? Setze beim Tag das Häkchen „Abgerechnet“. Dann zählen die Stunden nicht mehr als offen.</p>
   <ul id="bdl"></ul>
 </dialog>
 <dialog id="lxdlg" style="max-width:560px" aria-labelledby="lxtitel">
@@ -659,15 +664,32 @@ $('bdall').onclick=async()=>{
   }catch(e){msg('bmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
   finally{b.disabled=false;b.textContent='Gesamte Zeit zeigen'}
 };
+// Häkchen je Tag: für früher berechnete Stunden oder Festpreis
+function hak(e,li){
+  if(!canEdit(e))return li;
+  const i=Neu.el('input',{type:'checkbox',checked:!!e.billed});
+  i.setAttribute('aria-label','Abgerechnet: '+fmtD(e.date)+', '+e.emp+', '+fh(e.hours)+' Std.');i.dataset.id=e.id;
+  i.onchange=()=>hakSetzen(e,i.checked?today():null,i);
+  li.classList.add('tag');li.append(Neu.el('label',{className:'hak'},i,Neu.el('span',{textContent:'Abgerechnet'})));return li;
+}
+async function hakSetzen(e,wert,i){
+  if(i)i.disabled=true;
+  try{
+    await patchEntries([e.id],{billed:wert});
+    msg('bmsg','');render();
+    const n=[...$('bdl').querySelectorAll('.hak input')].find(x=>x.dataset.id===String(e.id));if(n)n.focus({preventScroll:true});
+    Neu.toast(fmtD(e.date)+', '+fh(e.hours)+' Std.: '+(wert?'abgerechnet.':'wieder offen.'),()=>hakSetzen(e,wert?null:(e.billed||today())));
+  }catch(x){if(i){i.disabled=false;i.checked=!wert}Neu.toast(x.net?'Kein Netz, bitte später nochmal.':x.message)}
+}
 function renderSite(){
   if(!siteWar)return;
   const all=billSite(),list=billList(),off=l=>sum(l.filter(e=>!e.billed)),g=group(all,e=>e.emp),r=billRange();
   $('bdzeit').textContent='Zeitraum: '+(r?fmtD(r[0])+' bis '+fmtD(r[1]):'');
   $('bdsum').textContent=fh(sum(all));$('bdoff').textContent=fh(off(all));$('bdabg').textContent=fh(sum(all)-off(all));
   table($('bdemp'),['Name','Tage','Stunden','Offen'],Object.keys(g).sort().map(n=>[n,String(new Set(g[n].map(e=>e.date)).size),fh(sum(g[n])),fh(off(g[n]))]),all.length?['Summe',String(new Set(all.map(e=>e.date)).size),fh(sum(all)),fh(off(all))]:null,[1,2,3]);
-  $('bdl').replaceChildren(...list.map(e=>punkt(WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date)+' · '+e.emp,fh(e.hours)+' Std.',
-    [[e.task,zeit(e)+(+e.pause?' (Pause '+e.pause+' Min.)':'')].filter(Boolean).join(' · '),e.billed?'Abgerechnet am '+fmtD(e.billed):''],e.billed,
-    ()=>canEdit(e)?openEntry(e):msg('bmsg','Dieser Eintrag kommt aus einem Mail-Bericht und lässt sich hier nicht ändern.',true))));
+  $('bdl').replaceChildren(...list.map(e=>hak(e,punkt(WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date)+' · '+e.emp,fh(e.hours)+' Std.',
+    [[e.task,zeit(e)+(+e.pause?' (Pause '+e.pause+' Min.)':'')].filter(Boolean).join(' · '),e.billed?'Als abgerechnet markiert am '+fmtD(e.billed):''],e.billed,
+    ()=>canEdit(e)?openEntry(e):msg('bmsg','Dieser Eintrag kommt aus einem Mail-Bericht und lässt sich hier nicht ändern.',true)))));
   if(!list.length)$('bdl').append(Neu.el('li',{className:'empty',textContent:'Keine Stunden in dieser Auswahl.'}));
 }
 async function billLoad(force){

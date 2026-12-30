@@ -1,4 +1,4 @@
-const CACHE='stundenkonto-v6';
+const CACHE='stundenkonto-v7';
 const FILES=['./','index.html','chef.html','style.css','config.js','sync.js','neu.js','seiten.css','manifest.webmanifest','chef.webmanifest','chef-192.png','chef-512.png','chef-maskable-512.png','jspdf.umd.min.js','jspdf.plugin.autotable.min.js','icon-192.png','icon-512.png','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('stundenkonto-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
