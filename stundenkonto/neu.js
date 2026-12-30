@@ -39,7 +39,6 @@ input[data-wahl]{cursor:pointer}
     {t:'Abmelden',x:'„Abmelden“ und „Passwort ändern“ findest du unter „Betrieb“ bei „Mein Konto“.',nur:'chef'},
     {t:'Abmelden',x:'„Abmelden“ und „Passwort ändern“ findest du unter „Konto“.',nur:'ma'},
     {t:'Erinnerung am Monatsende',x:'Am letzten Tag des Monats erinnert dich ein Fenster daran, deinen Monatsbericht zu senden.',nur:'ma'},
-    {t:'Nachrichten',x:'Auf Wunsch erinnert dich dein Handy auch bei geschlossener App. Ein- und ausschalten kannst du das unter „Konto“.',nur:'ma'},
     {t:'Mitnehmen',x:'Hier trägst du ein, was auf einer Baustelle gebraucht wird, zum Beispiel Bagger oder Rüttelplatte. Alle sehen die Liste und haken ab, was eingepackt ist.',nur:'ma'},
     {t:'Mitnehmen',x:'Unter „Planung“ siehst du, was für welche Baustelle gebraucht wird. Alle Mitarbeiter sehen die Liste und haken ab.',nur:'chef'},
     {t:'Passwort anzeigen',x:'Das Auge im Passwortfeld zeigt, was du getippt hast.'},
