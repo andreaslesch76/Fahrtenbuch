@@ -5,7 +5,10 @@ window.Cloud=(()=>{
   const on=!!(url&&key);
   const SK='stundenkonto-session';
   let s=null;try{s=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}
-  const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}};
+  let gespeichert=!!s,runde=0; // runde zählt Abmeldungen: eine noch laufende Erneuerung darf danach nicht wieder anmelden
+  const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(s));gespeichert=true}catch(e){gespeichert=false}};
+  const lies=()=>{if(!gespeichert)return;try{const t=localStorage.getItem(SK);if(!t&&s)runde++;s=JSON.parse(t||'null')}catch(e){}}; // Stand der anderen App übernehmen
+  addEventListener('storage',ev=>{if(ev.key===SK&&s&&!ev.newValue){lies();location.reload()}});
   const err=(m,x)=>Object.assign(new Error(m),x||{});
   const GERMAN={'Invalid login credentials':'E-Mail oder Passwort stimmt nicht.','Email not confirmed':'Die E-Mail-Adresse ist noch nicht bestätigt.'};
   async function auth(path,body){
@@ -18,12 +21,18 @@ window.Cloud=(()=>{
   }
   function take(j){s={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,user:{id:j.user.id,email:j.user.email}};saveS()}
   async function login(email,password){take(await auth('token?grant_type=password',{email:email.trim(),password}));return s.user}
-  function logout(){s=null;try{localStorage.removeItem(SK)}catch(e){}}
+  function logout(){runde++;s=null;try{localStorage.removeItem(SK)}catch(e){}}
   async function token(force){
+    lies();
     if(!s)throw err('Nicht angemeldet.',{auth:true});
     if(force||Date.now()>s.exp-60000){
-      try{take(await auth('token?grant_type=refresh_token',{refresh_token:s.refresh}))}
-      catch(e){if(e.status>=400&&e.status<500){logout();throw err('Anmeldung abgelaufen. Bitte neu anmelden.',{auth:true})}throw e}
+      const r0=runde;
+      try{
+        const j=await auth('token?grant_type=refresh_token',{refresh_token:s.refresh});lies();
+        if(r0!==runde||!s)throw err('Nicht angemeldet.',{auth:true});
+        take(j);
+      }
+      catch(e){if(e.status>=400&&e.status<500){if(r0===runde)logout();throw err('Anmeldung abgelaufen. Bitte neu anmelden.',{auth:true})}throw e}
     }
     return s.access;
   }

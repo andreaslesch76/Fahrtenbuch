@@ -27,21 +27,27 @@
 .uhr .msg{margin-top:10px;min-height:0}
 @media(min-width:792px){.uhr{margin:0 0 16px;border-radius:4px}}
 </style>
+<style>#sync{margin-left:auto}body>header{gap:8px}#t-erf section{margin-top:20px}</style>
+<link rel="stylesheet" href="seiten.css">
 </head>
-<body>
+<body data-app="ma" class="drin">
 <header>
   <div>
     <h1>Stundenkonto</h1>
     <div class="sub" id="who">Arbeitsstunden erfassen</div>
   </div>
   <div class="sub" id="sync" role="status">Offline-fähig</div>
+  <div class="fassung" title="Installierte Fassung">v5</div>
 </header>
+<nav aria-label="Menü"><div><button type="button" data-t="erf"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Erfassen</button><button type="button" data-t="mit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h12v10H2zM14 11h4l4 3v3h-8z"/><circle cx="6.500" cy="18" r="2"/><circle cx="17.500" cy="18" r="2"/></svg>Mitnehmen</button><button type="button" data-t="monat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Monat</button><button type="button" data-t="konto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Konto</button></div></nav>
 <main>
   <div class="banner" id="remind" hidden>
     <span id="remindtxt"></span>
     <button type="button" id="remindbtn">Jetzt senden</button>
   </div>
-
+<div class="seite" id="t-erf" hidden>
+  <div class="cols">
+  <div>
   <div class="uhr" id="uhr">
     <div id="uhrzeit" role="timer">0:00</div>
     <p id="uhrwas"></p>
@@ -73,7 +79,10 @@
       <button type="button" class="del" id="udel">Verwerfen</button>
     </div>
   </div>
-
+  <section id="geplant" style="margin:0 0 20px" hidden>
+    <h2>Geplant</h2>
+    <ul id="planlist"></ul>
+  </section>
   <div class="plane">
     <div class="calhead">
       <button type="button" class="icon" id="prev" aria-label="Vorheriger Monat">‹</button>
@@ -82,7 +91,7 @@
     </div>
     <div class="cal" id="cal" role="grid" aria-label="Kalender"></div>
   </div>
-
+  </div>
   <section>
     <h2 id="daytitle"></h2>
     <ul id="daylist"></ul>
@@ -134,9 +143,18 @@
       <p class="note">Nachtragen oder ändern: Von/Bis und Pause rechnen die Stunden aus. Du kannst die Stunden auch direkt eintragen. Mehrere Baustellen am Tag: einfach mehrmals speichern.</p>
     </div>
   </section>
-
+  </div>
+</div>
+<div class="seite schmal" id="t-mit" hidden>
+  <section><h2>Mitnehmen</h2><div id="mit"></div></section>
+</div>
+<div class="seite schmal" id="t-monat" hidden>
   <section>
-    <h2 id="mtitle">Monat</h2>
+    <div class="monat">
+      <button type="button" class="icon" id="mprev" aria-label="Vorheriger Monat">‹</button>
+      <h2 id="mtitle">Monat</h2>
+      <button type="button" class="icon" id="mnext" aria-label="Nächster Monat">›</button>
+    </div>
     <div class="stats">
       <div class="stat"><b id="sh">0</b><span>Stunden</span></div>
       <div class="stat"><b id="sd">0</b><span>Arbeitstage</span></div>
@@ -150,9 +168,10 @@
     <p class="msg" id="sendmsg" role="status"></p>
     <p class="note" id="sentinfo"></p>
   </section>
-
-  <details>
-    <summary>Einstellungen</summary>
+</div>
+<div class="seite schmal" id="t-konto" hidden>
+  <section>
+    <h2>Mein Konto</h2>
     <div class="grid2" style="margin-top:8px">
       <label>Dein Name
         <input type="text" id="sname" autocomplete="name">
@@ -170,9 +189,15 @@
         <button type="button" class="del" id="acctlogout">Abmelden</button>
       </div>
     </div>
-  </details>
-  <details>
-    <summary>Datensicherung</summary>
+  </section>
+  <section id="nabox" hidden>
+    <h2>Nachrichten</h2>
+    <p id="nainfo" style="margin:0 0 12px" role="status"></p>
+    <div class="row"><button type="button" id="naknopf"></button></div>
+  </section>
+  <button type="button" id="neues" style="margin:0 0 32px">Was ist neu?</button>
+  <section>
+    <h2>Datensicherung</h2>
     <div class="row" style="margin-top:8px">
       <button type="button" id="bak">Sicherung erstellen</button>
       <button type="button" id="restore">Sicherung laden</button>
@@ -180,7 +205,8 @@
     </div>
     <p class="msg" id="bakmsg" role="status"></p>
     <p class="note">Deine Stunden liegen nur auf diesem Handy. Erstelle ab und zu eine Sicherung, z. B. bevor du Browserdaten löschst.</p>
-  </details>
+  </section>
+</div>
 </main>
 <footer id="foot">Funktioniert ohne Internet. Ohne Netz bleiben die Stunden auf dem Handy und werden übertragen, sobald wieder Netz da ist.</footer>
 
@@ -205,6 +231,26 @@
   </form>
 </dialog>
 
+<dialog id="mdlg" aria-labelledby="mdt">
+  <h2 id="mdt" tabindex="-1" autofocus style="outline:0">Monatsstunden abgeben</h2>
+  <p id="mdtxt" style="margin:0 0 8px"></p>
+  <p id="mdheute" style="margin:0 0 8px;font-weight:700"></p>
+  <div class="row" style="margin-top:16px">
+    <button type="button" class="go" id="mdja">Jetzt senden</button>
+    <button type="button" id="mdnein">Später</button>
+  </div>
+</dialog>
+
+<dialog id="nadlg" aria-labelledby="nat">
+  <h2 id="nat" tabindex="-1" autofocus style="outline:0">Dürfen wir dir Nachrichten senden?</h2>
+  <p style="margin:0 0 8px">Am letzten Tag des Monats erinnert dich dein Handy dann daran, deine Stunden abzugeben, auch wenn die App geschlossen ist.</p>
+  <p class="note">Du kannst das jederzeit unter „Konto“ ändern.</p>
+  <div class="row" style="margin-top:16px">
+    <button type="button" class="go" id="naja">Ja, gern</button>
+    <button type="button" id="nanein">Nein, danke</button>
+  </div>
+</dialog>
+
 <dialog id="pwdlg">
   <form id="pwform" novalidate style="display:grid;gap:12px;grid-template-columns:1fr">
     <h2 style="margin:0">Neues Passwort</h2>
@@ -227,12 +273,14 @@
 <script src="jspdf.umd.min.js"></script>
 <script src="jspdf.plugin.autotable.min.js"></script>
 <script src="config.js"></script>
+<script src="neu.js"></script>
 <script src="sync.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const LS='stundenkonto-v1';
-const DEFAULT_MAIL='a.lesch@t-online.de';
+const DEMO=(window.STUNDEN_CONFIG||{}).demo||'',PRE=DEMO?'stundentest-'+DEMO+'-':''; // Testversion: eigener Speicher
+const LS=PRE+'stundenkonto-v1';
+const DEFAULT_MAIL=DEMO?'test@example.com':'a.lesch@t-online.de';
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
@@ -246,8 +294,10 @@ const addMonth=(m,k)=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,m
 const newId=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // Datenmodell (sync-fähig: jede Zeile hat id + ts; gelöschte Zeilen bleiben als deleted:true)
-let data={entries:{},notes:{},settings:{name:'',mail:DEFAULT_MAIL,device:''},sent:{},pushed:{},pullMarks:{},run:null};
-function readLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){data.entries=j.entries||{};data.settings=Object.assign(data.settings,j.settings||{});data.sent=j.sent||{};data.pushed=j.pushed||{};data.notes=j.notes||{};data.pullMarks=j.pullMarks||{};data.run=j.run&&+j.run.von>0?j.run:null}}catch(e){}
+let data={entries:{},notes:{},settings:{name:'',mail:DEFAULT_MAIL,device:''},sent:{},pushed:{},pullMarks:{},run:null,sites:{},plans:{},needs:{},needq:{}};
+let renderMit=null;
+function readLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){data.entries=j.entries||{};data.settings=Object.assign(data.settings,j.settings||{});data.sent=j.sent||{};data.pushed=j.pushed||{};data.notes=j.notes||{};data.pullMarks=j.pullMarks||{};data.run=j.run&&+j.run.von>0?j.run:null;data.sites=j.sites||{};data.plans=j.plans||{};data.needs=j.needs||{};data.needq=j.needq||{}}}catch(e){}
+  if(DEMO&&!data.settings.name)data.settings.name=window.STUNDEN_CONFIG.name;
   if(!data.settings.device){data.settings.device='d'+Math.random().toString(36).slice(2,10);writeLocal()}}
 function writeLocal(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
 
@@ -326,14 +376,18 @@ function renderDay(){
   const sum=rows.reduce((a,e)=>a+e.hours,0);
   $('daytitle').textContent=dow+', '+fmtD(day)+(rows.length?' · '+fh(sum)+' Std.':'');
   const ul=$('daylist');ul.textContent='';
+  for(const e of Object.values(data.entries))if(e.date===day&&e.deleted&&/(^|\n)Am \S+ gelöscht[^\n]*$/.test(e.chef||'')){
+    const li=document.createElement('li');li.className='empty';li.textContent='Vom Chef: '+e.chef.split('\n').pop();ul.append(li)}
   if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent='Noch keine Stunden an diesem Tag.';ul.append(li);return}
   for(const e of rows){
-    const li=document.createElement('li');if(e.id===editing)li.className='on';
+    const li=document.createElement('li');li.className=[e.id===editing?'on':'',e.billed?'abger':''].join(' ').trim();
     const b=document.createElement('button');b.type='button';
     const mk=(c,txt)=>{const s=document.createElement('span');s.className=c;s.textContent=txt;b.append(s)};
     mk('t',e.site||'Ohne Baustelle');
     mk('k',fh(e.hours)+' Std.');
     mk('r',[e.task,e.from&&e.to?e.from+'–'+e.to+(e.pause?' (Pause '+e.pause+' Min.)':''):''].filter(Boolean).join(' · ')||'Tippen zum Ändern');
+    if(e.billed)mk('r','Abgerechnet am '+fmtD(e.billed));
+    if(e.chef){mk('r','Vom Chef: '+e.chef);b.lastChild.style.whiteSpace='pre-wrap'}
     b.addEventListener('click',()=>startEdit(e.id));
     li.append(b);ul.append(li);
   }
@@ -370,15 +424,40 @@ function renderRemind(){
   if(need(prev)){m=prev;txt='Der Monatsbericht für '+monthName(prev)+' ist noch nicht gesendet.'}
   else if(d.getDate()>=lastDay-1&&need(cur)){m=cur;txt='Der Monat endet. Bitte sende den Monatsbericht für '+monthName(cur)+'.'}
   $('remind').hidden=!m;
-  if(m){$('remindtxt').textContent=txt;$('remindbtn').onclick=()=>{month=m;renderAll();sendReport(true)}}
+  if(m){$('remindtxt').textContent=txt;$('remindbtn').onclick=()=>{month=m;renderAll();seite('monat');sendReport(true)}}
 }
+
+// Popup am letzten Tag des Monats, bis der Bericht gesendet ist. War die App an dem Tag nicht offen, kommt es danach einmal am Tag.
+const MEK=PRE+'stundenkonto-monatsende';let mdM=null,mdAktiv=0;
+for(const t of['pointerdown','keydown','input'])addEventListener(t,()=>{mdAktiv=Date.now()},true);
+function monatsende(){
+  if(document.hidden||data.run||Date.now()-mdAktiv<8000||document.querySelector('dialog[open]')||$('cancel').offsetParent||$('ncancel').offsetParent)return;
+  if($('ntext').value.trim()||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName))return;
+  const t=today(),cur=t.slice(0,7),prev=addMonth(cur,-1),d=new Date(),letzter=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()===d.getDate();
+  const need=m=>ofMonth(m).length&&(!data.sent[m]||monthStamp(m)>data.sent[m]);
+  const m=letzter&&need(cur)?cur:need(prev)?prev:null;if(!m)return;
+  let s={};try{s=JSON.parse(localStorage.getItem(MEK)||'{}')||{}}catch(e){}
+  if(s.m===m&&Date.now()<s.bis&&!(m===cur&&monthStamp(m)>s.stand))return; // neuer Eintrag am letzten Tag: gleich wieder erinnern
+  mdM=m;
+  $('mdtxt').textContent=(m===cur?'Heute ist der letzte Tag im '+monthName(m)+'. ':'Der Monatsbericht für '+monthName(m)+' fehlt noch. ')
+    +(data.sent[m]?'Seit dem letzten Senden hat sich etwas geändert. Bitte sende den Bericht noch einmal':'Bitte sende deinen Monatsbericht')+': '+fh(ofMonth(m).reduce((a,e)=>a+e.hours,0))+' Stunden.';
+  $('mdheute').textContent=m===cur&&!ofMonth(m).some(e=>e.date===t)?'Für heute ist noch nichts eingetragen. Hast du heute gearbeitet, trage zuerst die Stunden ein.':'';
+  $('mdlg').showModal();
+}
+$('mdlg').onclose=()=>{ // „Später“: am letzten Tag nach zwei Stunden wieder, sonst am nächsten Tag
+  const d=new Date(),bis=mdM===today().slice(0,7)?Date.now()+72e5:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
+  try{localStorage.setItem(MEK,JSON.stringify({m:mdM,bis,stand:monthStamp(mdM)}))}catch(e){}
+};
+$('mdnein').onclick=()=>$('mdlg').close();
+$('mdja').onclick=()=>{$('mdlg').close();month=mdM;renderAll();seite('monat');sendReport(true)};
+setInterval(monatsende,3000);
 
 function renderLists(){
   const fill=(id,key)=>{const cnt={};for(const e of live())if(e[key])cnt[e[key]]=(cnt[e[key]]||0)+1;
     const dl=$(id);dl.textContent='';for(const k of Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,40)){const o=document.createElement('option');o.value=k;dl.append(o)}};
   fill('sites','site');fill('tasks','task');
 }
-function renderAll(){renderCal();renderDay();renderMonth();renderRemind();renderLists();renderUhr();
+function renderAll(){if(renderMit)renderMit();renderCal();renderDay();renderMonth();renderRemind();renderLists();renderUhr();
   $('who').textContent=data.settings.name?data.settings.name:'Arbeitsstunden erfassen'}
 
 // ---------- Formular
@@ -409,6 +488,7 @@ function resetForm(){
 }
 function startEdit(id){
   const e=data.entries[id];if(!e)return;
+  if(e.billed){resetForm();renderDay();msg('fmsg','Dieser Eintrag ist schon abgerechnet. Ändern kann ihn nur dein Chef.',true);return $('fmsg').scrollIntoView({block:'center'})}
   editing=id;delArmed=false;
   $('ftitle').textContent='Eintrag ändern';
   $('save').textContent='Änderung speichern';
@@ -428,7 +508,8 @@ $('f').addEventListener('submit',e=>{
   if(!(hours>0)||hours>24)return msg('fmsg','Bitte die Arbeitsstunden eintragen (Von/Bis oder direkt).',true);
   const a=toMin($('from').value),b=toMin($('to').value);
   if(a!=null&&b!=null&&b<=a)return msg('fmsg','„Bis“ muss nach „Von“ liegen.',true);
-  const ent={date:day,site,task,from:$('from').value,to:$('to').value,pause:(a!=null&&b!=null)?(parseFloat($('pause').value)||0):0,hours:Math.round(hours*100)/100,ts:Date.now()};
+  if(editing&&data.entries[editing].billed)return msg('fmsg','Dieser Eintrag wurde inzwischen abgerechnet. Ändern kann ihn nur dein Chef.',true);
+  const ent={...(editing?data.entries[editing]:{}),date:day,site,task,from:$('from').value,to:$('to').value,pause:(a!=null&&b!=null)?(parseFloat($('pause').value)||0):0,hours:Math.round(hours*100)/100,ts:Date.now()};
   const id=editing||newId();
   const wasEdit=!!editing;
   data.entries[id]=ent;writeLocal();
@@ -438,6 +519,7 @@ $('f').addEventListener('submit',e=>{
 $('cancel').addEventListener('click',()=>{resetForm();msg('fmsg','');renderDay()});
 $('del').addEventListener('click',()=>{
   if(!editing)return;
+  if(data.entries[editing].billed)return msg('fmsg','Dieser Eintrag wurde inzwischen abgerechnet. Löschen kann ihn nur dein Chef.',true);
   if(!delArmed){delArmed=true;$('del').textContent='Wirklich löschen?';return}
   data.entries[editing]={...data.entries[editing],deleted:true,ts:Date.now()};writeLocal();
   resetForm();renderAll();msg('fmsg','Eintrag gelöscht.');syncSoon();
@@ -445,6 +527,35 @@ $('del').addEventListener('click',()=>{
 $('prev').addEventListener('click',()=>{month=addMonth(month,-1);day=month+'-01';resetForm();renderAll()});
 $('next').addEventListener('click',()=>{month=addMonth(month,1);day=month+'-01';resetForm();renderAll()});
 
+// ---------- Baustellenliste vom Chef. Eigene Namen der letzten 30 Tage bleiben wählbar, bis der Chef sie übernimmt.
+function siteNames(){
+  const all=Object.values(data.sites),list=all.filter(s=>s.active).map(s=>s.name).sort((a,b)=>a.localeCompare(b,'de'));
+  const ab=ymd(new Date(Date.now()-30*864e5)),out=[...list];
+  for(const e of live().sort((a,b)=>(b.ts||0)-(a.ts||0)))if(e.site&&(e.date>=ab||!all.length)&&!Neu.match(all.map(s=>s.name),e.site)&&!Neu.match(out,e.site))out.push(Neu.norm(e.site));
+  return out;
+}
+// ---------- Tagesplanung
+const planStd=id=>live().filter(e=>e.plan===id).reduce((a,e)=>a+e.hours,0);
+function renderPlan(){
+  const t=today(),alt=ymd(new Date(Date.now()-7*864e5));
+  const l=Object.values(data.plans).filter(p=>p.date>=t||(p.date>=alt&&!planStd(p.id))).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
+  $('geplant').hidden=!l.length;
+  $('planlist').replaceChildren(...l.map(p=>{
+    const {el}=Neu,std=planStd(p.id),an=data.run&&data.run.plan===p.id;
+    const wann=p.date===t?'Heute':WD[new Date(p.date+'T12:00').getDay()]+' '+fmtD(p.date);
+    const txt=el('div',{},el('b',{textContent:p.site}),el('div',{className:'sub',textContent:[wann+(p.time?', '+p.time+' Uhr':''),p.task,std?'schon '+fh(std)+' Std.':''].filter(Boolean).join(' · ')}));
+    if(p.note)txt.append(el('div',{textContent:p.note}));
+    txt.style.flex='1 1 180px';
+    const li=el('li',{},txt);li.style.cssText='display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:10px 0';
+    if(an)li.append(el('b',{textContent:'Läuft'}));
+    else if(p.date<=t)li.append(el('span',{style:'display:contents'},el('button',{type:'button',className:data.run?'':'go',textContent:std?'Weiterführen':'Starten',onclick:()=>{
+      if(data.run){$('uende').click();if(data.run)return $('uhr').scrollIntoView({block:'start'})}
+      data.run={von:Math.floor(Date.now()/6e4)*6e4,site:p.site,task:p.task||'',plan:p.id,pauseMs:0,pauseSeit:null};
+      writeLocal();msg('umsg','');renderAll();$('uhr').scrollIntoView({block:'start'});
+    }})));
+    return li;
+  }));
+}
 // ---------- Start / Pause / Ende. Die laufende Arbeit liegt nur auf diesem Gerät, erst mit „Ende“ entsteht ein Eintrag.
 // data.run={von,site,task,pauseMs,pauseSeit}
 let umode='', udelArmed=false;
@@ -471,6 +582,7 @@ function renderUhr(){
   show('ustart',!r||edit||end);$('ustart').textContent=!r?'Start':'Speichern';
   show('uende',r&&!umode);show('upause',r&&!umode);show('uedit',r&&!umode);
   $('upause').textContent=r&&r.pauseSeit?'Weiter':'Pause';
+  renderPlan();
   show('uback',!!umode);show('udel',edit||end);
   $('udel').textContent=udelArmed?'Wirklich verwerfen?':'Verwerfen';
   tickUhr();
@@ -490,7 +602,7 @@ function frageEnde(text){
 function beende(bis,pause){
   const r=data.run,d=runDay(r),a=toMin(hm(r.von)),b=toMin(hm(bis));
   const hours=Math.round((b-a-pause)/60*100)/100;
-  const ent={date:d,site:r.site,task:r.task||'',from:hm(r.von),to:hm(bis),pause,hours,ts:Date.now()};
+  const ent={date:d,site:r.site,task:r.task||'',from:hm(r.von),to:hm(bis),pause,hours,ts:Date.now(),...(r.plan?{plan:r.plan}:{})};
   data.entries[newId()]=ent;data.run=null;writeLocal();
   if(!editing){day=d;month=d.slice(0,7);if(!$('hours').value&&!$('to').value)resetForm()}
   umode='';vorschlagUhr();renderAll();
@@ -561,10 +673,10 @@ function askName(){
     if(n.length<2){$('namemsg').textContent='Bitte deinen Namen eintragen.';return}
     data.settings.name=n;writeLocal();$('sname').value=n;
     if(Cloud.on){
-      if(!$('lmail').value.trim()||!$('lpw').value){$('namemsg').textContent='Bitte E-Mail und Passwort eintragen.';return}
+      if(!$('lmail').value.trim()||!$('lpw').value){$('namemsg').className='msg e';$('namemsg').textContent='Bitte E-Mail und Passwort eintragen.';return}
       $('namego').disabled=true;$('namemsg').textContent='';
       try{await Cloud.login($('lmail').value,$('lpw').value);$('lpw').value=''}
-      catch(e){$('namemsg').textContent=e.message;return}
+      catch(e){$('namemsg').className='msg e';$('namemsg').textContent=e.message;return}
       finally{$('namego').disabled=false}
       data.pullMarks={};writeLocal();
     }
@@ -589,14 +701,14 @@ function askName(){
 // ---------- Online-Abgleich (Hybrid): erst lokal speichern, dann übertragen, sobald Netz da ist
 let pwOk=false, syncing=false, syncAgain=false, lastErr='';
 const COLS={
-  entries:e=>({date:e.date,site:e.site||'',task:e.task||'',from:e.from||'',to:e.to||'',pause:+e.pause||0,hours:+e.hours}),
+  entries:e=>({date:e.date,site:e.site||'',task:e.task||'',from:e.from||'',to:e.to||'',pause:+e.pause||0,hours:+e.hours,plan_id:e.plan||e.plan_id||''}),
   notes:n=>({date:n.date,site:n.site||'',text:n.text||'',done:!!n.done})
 };
 const pending=()=>{const out=[];for(const t in COLS)for(const[id,x]of Object.entries(data[t]))if(data.pushed[id]!==x.ts)out.push([t,id,x]);return out};
 function syncStatus(){
   const el=$('sync');
   if(!Cloud.on){el.textContent='Offline-fähig';return}
-  const n=pending().length;
+  const n=pending().length+Object.keys(data.needq).length;
   if(!Cloud.user)el.textContent='Nicht angemeldet';
   else if(syncing)el.textContent='Überträgt …';
   else if(n)el.textContent=n+(n===1?' Eintrag wartet':' Einträge warten')+(navigator.onLine?'':' auf Netz');
@@ -604,7 +716,25 @@ function syncStatus(){
   if(Cloud.user&&lastErr&&n)el.textContent+=' ('+lastErr+')';
   $('acct').hidden=false;
   $('acctinfo').textContent=(pwOk&&Cloud.user?'Passwort geändert. ':'')+(Cloud.user?'Angemeldet als '+Cloud.user.email+'.':'Nicht angemeldet. Deine Stunden werden erst übertragen, wenn du dich anmeldest.');
+  renderNa();
   $('acctlogin').hidden=!!Cloud.user;$('acctsync').hidden=!Cloud.user;$('acctlogout').hidden=!Cloud.user;$('pwbtn').hidden=!Cloud.user;
+}
+// "Mitnehmen": needq merkt je Zeile, was noch zu uebertragen ist ({neu:1} oder die geaenderten Felder)
+async function syncNeeds(){
+  for(const id of Object.keys(data.needq)){
+    const q=JSON.stringify(data.needq[id]),{neu,...f}=data.needq[id],r=data.needs[id];
+    if(neu&&r)await Cloud.rest('needs?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify([{id,employee:r.employee,date:r.date,site:r.site,text:r.text,done:!!r.done,done_by:r.done_by||'',deleted:!!r.deleted,ts:r.ts}])});
+    else if(!neu)await Cloud.rest('needs?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({...f,ts:Date.now()})});
+    if(JSON.stringify(data.needq[id])===q)delete data.needq[id];
+    writeLocal();
+  }
+  const ab=Neu.tag(-14),mark=data.pullMarks.needs||'';let neu=false;
+  for(const r of await Cloud.all('needs?select=*&date=gte.'+ab+(mark?'&updated_at=gt.'+encodeURIComponent(mark):'')+'&order=updated_at.asc')){
+    const {neu:n,...f}=data.needq[r.id]||{};data.needs[r.id]={...r,...f};data.pullMarks.needs=r.updated_at;neu=true;
+  }
+  for(const [id,r] of Object.entries(data.needs))if((r.deleted||r.date<ab)&&!data.needq[id])delete data.needs[id];
+  return neu;
 }
 async function sync(){
   if(!Cloud.on||!Cloud.user){syncStatus();return}
@@ -624,13 +754,24 @@ async function sync(){
       const rows=await Cloud.all(t+'?select=*&user_id=eq.'+Cloud.user.id+(mark?'&updated_at=gt.'+encodeURIComponent(mark):'')+'&order=updated_at.asc');
       for(const r of rows){
         const cur=data[t][r.id];
-        if(!cur||+r.ts>(cur.ts||0)){const x=COLS[t](r);if(t==='entries'){x.pause=+r.pause;x.hours=+r.hours}data[t][r.id]={...x,ts:+r.ts,...(r.deleted?{deleted:true}:{})};changed=true}
+        if(!cur||+r.ts>=(cur.ts||0)||r.billed){const x=COLS[t](r);if(t==='entries'){delete x.plan_id;Object.assign(x,{pause:+r.pause,hours:+r.hours,plan:r.plan_id||'',billed:r.billed||'',chef:r.chef_edit||''})}data[t][r.id]={...x,ts:+r.ts,...(r.deleted?{deleted:true}:{})};changed=true}
         if(data[t][r.id].ts===+r.ts)data.pushed[r.id]=+r.ts;
         if(r.updated_at>(data.pullMarks[t]||''))data.pullMarks[t]=r.updated_at;
       }
       writeLocal();
     }
-    lastErr='';
+    // Baustellenliste und eigene Planung (schreibt nur der Chef)
+    for(const t of['sites','plans']){
+      const mark=data.pullMarks[t]||'';
+      for(const r of await Cloud.all(t+'?select=*'+(t==='plans'?'&user_id=eq.'+Cloud.user.id:'')+(mark?'&updated_at=gt.'+encodeURIComponent(mark):'')+'&order=updated_at.asc')){
+        if(r.deleted)delete data[t][r.id];else data[t][r.id]=r;
+        data.pullMarks[t]=r.updated_at;changed=true;
+      }
+    }
+    let mitErr=''; // ein Fehler hier darf die Stunden nicht aufhalten
+    try{if(await syncNeeds())changed=true}catch(e){if(e.auth)throw e;mitErr=e.net?'':e.message}
+    writeLocal();
+    lastErr=mitErr;
     if(changed)renderAll();
   }catch(e){
     lastErr=e.net?'':e.message;
@@ -676,10 +817,55 @@ $('pwform').addEventListener('submit',async ev=>{
 });
 $('acctsync').addEventListener('click',sync);
 $('acctlogout').addEventListener('click',()=>{
-  const n=pending().length;
+  const n=pending().length+Object.keys(data.needq).length;
   if(n&&$('acctlogout').textContent!=='Trotzdem abmelden?'){$('acctlogout').textContent='Trotzdem abmelden?';$('acctinfo').textContent=n+' Einträge sind noch nicht übertragen.';return}
-  $('acctlogout').textContent='Abmelden';Cloud.logout();syncStatus();
+  $('acctlogout').textContent='Abmelden';naAbmelden();naMerk('');Cloud.logout();pwOk=false;syncStatus();askName();$('namemsg').className='msg';$('namemsg').textContent='Du bist abgemeldet. Deine Stunden bleiben auf diesem Gerät gespeichert.';
 });
+
+// ---------- Nachrichten aufs Handy
+const NAK=PRE+'stundenkonto-nachrichten',PUSH=(window.STUNDEN_CONFIG||{}).push||'';
+const naGeht='Notification'in window&&'PushManager'in window&&'serviceWorker'in navigator&&(DEMO||PUSH);
+const naLies=()=>{try{return localStorage.getItem(NAK)||''}catch(e){return 'nein'}};
+const naMerk=v=>{try{v?localStorage.setItem(NAK,v):localStorage.removeItem(NAK)}catch(e){}};
+const naAn=()=>naLies()==='ja'&&Notification.permission==='granted';
+function renderNa(t){
+  $('nabox').hidden=!naGeht||!Cloud.user;if($('nabox').hidden)return;
+  const zu=Notification.permission==='denied';
+  $('nainfo').textContent=t||(zu?'Nachrichten sind in den Einstellungen deines Handys gesperrt. Erlaube sie dort für diese App.':naAn()?'Eingeschaltet. Dein Handy erinnert dich am letzten Tag des Monats.':'Ausgeschaltet.');
+  $('naknopf').hidden=zu;$('naknopf').textContent=naAn()?'Ausschalten':'Einschalten';
+}
+async function naAnmelden(){ // dieses Handy für Nachrichten eintragen (bei jedem Start, damit es aktuell bleibt)
+  if(DEMO||!naAn()||!Cloud.user)return;
+  const reg=await navigator.serviceWorker.ready;
+  const roh=atob(PUSH.replace(/-/g,'+').replace(/_/g,'/')),key=Uint8Array.from(roh,c=>c.charCodeAt(0));
+  const s=(await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})).toJSON();
+  await Cloud.rest('push?on_conflict=endpoint',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify([{endpoint:s.endpoint,p256dh:s.keys.p256dh,auth:s.keys.auth,gesendet:Object.keys(data.sent).sort().pop()||''}])});
+}
+async function naAbmelden(){ // danach nimmt der Nachrichtendienst nichts mehr für dieses Handy an
+  if(DEMO||!naGeht)return;
+  try{const reg=await navigator.serviceWorker.getRegistration(),s=reg&&await reg.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}
+}
+async function naEin(){ // muss direkt aus dem Antippen heraus laufen, sonst fragt das Handy nicht
+  let p='denied';try{p=await Notification.requestPermission()}catch(e){}
+  naMerk(p==='granted'?'ja':'nein');renderNa();if(p!=='granted')return;
+  try{await naAnmelden()}
+  catch(e){return renderNa(e.net?'Eingeschaltet. Fertig eingerichtet wird es, sobald wieder Netz da ist.':'Das Einschalten hat nicht geklappt. Die App versucht es beim nächsten Start noch einmal.')}
+  try{(await navigator.serviceWorker.ready).showNotification('Stundenkonto',{body:'Nachrichten sind eingeschaltet.',icon:DEMO?'../icon-192.png':'icon-192.png',tag:'stunden'})}catch(e){}
+}
+async function naGesendet(m){if(!DEMO&&naGeht&&naAn()&&Cloud.user)try{await Cloud.rest('push?user_id=eq.'+Cloud.user.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({gesendet:m})})}catch(e){}}
+if(naGeht){
+  $('naja').onclick=()=>{naMerk('nein');$('nadlg').close();naEin()};
+  $('nanein').onclick=()=>$('nadlg').close();
+  $('nadlg').onclose=()=>{if(!naLies())naMerk('nein');renderNa()};
+  $('naknopf').onclick=async()=>{if(naAn()){naMerk('nein');await naAbmelden();renderNa()}else naEin()};
+  const f=setInterval(()=>{ // einmal je Handy fragen
+    if(naLies()||Notification.permission==='denied')return clearInterval(f);
+    if(!Cloud.user||document.hidden||document.querySelector('dialog[open]')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName))return;
+    clearInterval(f);$('nadlg').showModal();
+  },2500);
+  setTimeout(()=>naAnmelden().catch(()=>{}),4000);
+}
 
 // ---------- Bericht
 const safe=s=>(s||'').replace(/[^\wäöüÄÖÜß-]+/g,'_');
@@ -743,13 +929,13 @@ async function sendReport(share){
     try{await navigator.clipboard.writeText(to)}catch(e){}
     if(navigator.canShare&&navigator.canShare({files:[pf,jf]})){
       try{await navigator.share({files:[pf,jf],title:subj,text});
-        data.sent[m]=Date.now();writeLocal();renderAll();
+        data.sent[m]=Date.now();writeLocal();renderAll();naGesendet(m);
         return msg('sendmsg','Bericht geteilt. Empfänger: '+to+' (Adresse ist kopiert, falls du sie einfügen musst).')}
       catch(e){if(e.name==='AbortError')return msg('sendmsg','Senden abgebrochen.')}
     }
     // Fallback: Dateien speichern und Mail öffnen
     download(pdf,pf.name);download(jf,jf.name);
-    data.sent[m]=Date.now();writeLocal();renderAll();
+    data.sent[m]=Date.now();writeLocal();renderAll();naGesendet(m);
     msg('sendmsg','Beide Dateien sind unter „Downloads“ gespeichert. Hänge sie an die Mail an, die sich jetzt öffnet.');
     location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(text.replace(/^An:.*\n\n/,''));
     return;
@@ -791,8 +977,18 @@ $('restfile').addEventListener('change',async ev=>{
 
 // ---------- Start
 readLocal();
+const seite=Neu.seiten(PRE+'stundenkonto-seite',t=>{if(t==='erf'&&month!==day.slice(0,7)){month=day.slice(0,7);renderAll()}}); // Blaettern auf der Monatsseite laesst den gewaehlten Tag stehen
+$('mprev').onclick=()=>{month=addMonth(month,-1);renderAll()};$('mnext').onclick=()=>{month=addMonth(month,1);renderAll()};
 $('sname').value=data.settings.name;$('smail').value=data.settings.mail||DEFAULT_MAIL;
+Neu.wahl($('us'),siteNames);Neu.wahl($('site'),siteNames);
+renderMit=Neu.bedarf($('mit'),{
+  get:()=>Object.values(data.needs).filter(r=>!r.deleted),sites:siteNames,name:()=>data.settings.name,
+  darf:r=>data.needq[r.id]&&data.needq[r.id].neu||!!Cloud.user&&r.user_id===Cloud.user.id,
+  add:l=>{for(const r of l){data.needs[r.id]=r;data.needq[r.id]={neu:1}}writeLocal();syncSoon()},
+  set:(r,f)=>{Object.assign(data.needs[r.id],f);data.needq[r.id]=data.needq[r.id]&&data.needq[r.id].neu?{neu:1}:{...data.needq[r.id],...f};writeLocal();syncSoon()}
+});
 resetForm();vorschlagUhr();renderAll();
+Neu.neues('ma',PRE+'stundenkonto-neues',$('neues'));
 (async()=>{
   const link=Cloud.on?await Cloud.fromLink():null;
   if(link&&link.user&&link.type==='recovery'){syncStatus();openPw(true);return}
@@ -802,7 +998,7 @@ resetForm();vorschlagUhr();renderAll();
 if(!Cloud.on)$('foot').textContent='Funktioniert ohne Internet. Deine Stunden bleiben auf diesem Gerät, bis du den Monatsbericht sendest.';
 syncStatus();sync();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+Neu.frisch();
 }
 </script>
 </body>

@@ -20,20 +20,22 @@ td.neg{color:var(--err)}
   .grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
   .row button{flex:0 1 260px}
 }
+#bdlg{width:min(900px,100%);max-width:none;height:100dvh;max-height:none;margin:0 auto;border-radius:0;padding:0 16px 24px;overflow:auto}
+#bdlg .kopf{position:sticky;top:0;background:var(--bg);display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:2px solid var(--ink);z-index:1}
+#bdlg .kopf h2{margin:0;overflow-wrap:anywhere}
+#bcards li>button,#bdl li>button{padding:12px 8px}
+#bcards .r,#bdl .r{font-size:14px}
+#bcards .t,#bdl .t{white-space:normal;overflow-wrap:anywhere}
 </style>
+<link rel="stylesheet" href="seiten.css">
 </head>
-<body>
+<body data-app="chef">
 <header>
-  <div>
-    <h1>Monatsübersicht</h1>
-    <div class="sub">Stunden aller Mitarbeiter für Lohn und Rechnung</div>
-  </div>
-  <label style="flex:0 1 200px">Monat
-    <input type="month" id="month">
-  </label>
+  <h1>Stunden Chef</h1>
+  <div class="sub"><span class="fassung" title="Installierte Fassung">v5</span></div>
 </header>
+<nav aria-label="Menü"><div><button type="button" data-t="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Übersicht</button><button type="button" data-t="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Planung</button><button type="button" data-t="std"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Stunden</button><button type="button" data-t="lohn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 11h6M7 13.500h5"/></svg>Lohn</button><button type="button" data-t="abr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Abrechnen</button><button type="button" data-t="betr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M8 21v-8h8v8M8 17h8"/></svg>Betrieb</button></div></nav>
 <main>
-  <div class="plane" id="online" hidden>
     <div id="loginbox">
       <h2>Anmelden</h2>
       <form id="lform" class="grid2" novalidate>
@@ -47,7 +49,17 @@ td.neg{color:var(--err)}
         <div class="row"><button type="submit" class="go">Anmelden</button><button type="button" id="forgot">Passwort vergessen?</button></div>
       </form>
     </div>
-    <div id="todaybox" hidden>
+  <div class="monat" id="monbar" hidden>
+    <button type="button" class="icon" id="mprev" aria-label="Vorheriger Monat">‹</button>
+    <input type="month" id="month" aria-label="Monat">
+    <button type="button" class="icon" id="mnext" aria-label="Nächster Monat">›</button>
+  </div>
+<div class="seite" id="t-heute" hidden>
+  <div class="banner" id="sihint" hidden>
+    <span id="sihinttxt"></span>
+    <button type="button" id="sihintbtn">Jetzt sichern</button>
+  </div>
+    <div id="todaybox">
       <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px">
         <h2 style="margin:0" id="daytitle">Heute</h2>
         <label style="flex:0 1 200px">Tag
@@ -64,23 +76,48 @@ td.neg{color:var(--err)}
       <p class="msg" id="onmsg" role="status"></p>
       <div class="row" style="margin-top:8px">
         <button type="button" id="reload">Aktualisieren</button>
-        <button type="button" class="del" id="logout">Abmelden</button>
       </div>
+    </div></div>
+<div class="seite" id="t-plan" hidden>
+  <section id="planbox" hidden>
+    <h2>Tagesplanung</h2>
+    <div class="cols">
+    <form id="plform" novalidate autocomplete="off">
+      <fieldset class="full" style="border:0;padding:0;margin:0"><legend style="font-size:14px;font-weight:500">Mitarbeiter</legend><div id="plwer" style="display:flex;flex-wrap:wrap;gap:0 20px"></div></fieldset>
+      <label>Tag
+        <input type="date" id="pldate">
+      </label>
+      <label>Uhrzeit (freiwillig)
+        <input type="time" id="pltime">
+      </label>
+      <label>Baustelle
+        <input type="text" id="plsite" placeholder="Baustelle wählen">
+      </label>
+      <label>Tätigkeit
+        <input type="text" id="pltask" placeholder="z. B. Dachstuhl">
+      </label>
+      <label class="full">Hinweis (freiwillig)
+        <input type="text" id="plnote" maxlength="200" placeholder="z. B. Leiter mitnehmen">
+      </label>
+      <div class="row">
+        <button type="submit" class="go" id="plsave">Planen</button>
+        <button type="button" id="plcancel" hidden>Abbrechen</button>
+      </div>
+      <p class="msg" id="plmsg" role="status"></p>
+    </form>
+    <div>
+      <div class="calhead" style="margin-top:12px">
+        <button type="button" class="icon" id="plprev" aria-label="Eine Woche zurück">‹</button>
+        <b id="pltitle" style="font-size:16px"></b>
+        <button type="button" class="icon" id="plnext" aria-label="Eine Woche weiter">›</button>
+      </div>
+      <ul id="pllist"></ul>
     </div>
-  </div>
-
-  <details id="impbox">
-    <summary>Berichte aus Mails einlesen</summary>
-  <div class="plane" style="margin-top:8px">
-    <div class="row">
-      <button type="button" class="go" id="imp">Berichte laden (.json)</button>
-      <input type="file" id="impfile" accept=".json,application/json" multiple hidden>
     </div>
-    <p class="msg" id="impmsg" role="status"></p>
-    <p class="note">Wähle die .json-Dateien aus den Mails deiner Mitarbeiter, gern mehrere auf einmal. Ein neuerer Bericht desselben Mitarbeiters ersetzt den älteren. Einträge, die schon online sind, werden nicht doppelt gezählt.</p>
-  </div>
-  </details>
-
+  </section>
+  <section class="schmal"><h2>Mitnehmen</h2><div id="mit"></div></section>
+</div>
+<div class="seite" id="t-std" hidden>
   <section>
     <div class="stats">
       <div class="stat"><b id="sh">0</b><span>Stunden gesamt</span></div>
@@ -93,7 +130,40 @@ td.neg{color:var(--err)}
     </div>
     <p class="msg" id="expmsg" role="status"></p>
   </section>
-
+  <section>
+    <h2>Alle Einträge</h2>
+    <label>Sortieren
+      <select id="asort">
+        <option value="day">Nach Tagen</option>
+        <option value="site">Nach Baustelle</option>
+      </select>
+    </label>
+    <div class="tw" style="margin-top:8px"><table id="all"></table></div>
+    <p class="note">Die Reihenfolge gilt auch für „Übersicht als PDF“ und „Tabelle (CSV für Excel)“.</p>
+  </section>
+  <section class="schmal">
+    <h2>Jahresübersicht</h2>
+    <div class="grid2">
+      <label>Jahr
+        <select id="yyear"></select>
+      </label>
+      <label>Mitarbeiter
+        <select id="yemp"></select>
+      </label>
+    </div>
+    <div class="tw" style="margin-top:8px"><table id="ytab"></table></div>
+    <label style="display:flex;align-items:center;gap:12px;min-height:48px;margin:8px 0">
+      <input type="checkbox" id="ypay" style="width:24px;height:24px;min-height:0;flex:none"> Zahlungen mit ausgeben
+    </label>
+    <div class="row">
+      <button type="button" class="go" id="ypdf">Jahr als PDF</button>
+      <button type="button" id="ycsv">Jahr als CSV für Excel</button>
+    </div>
+    <p class="msg" id="ymsg" role="status"></p>
+    <p class="note">Eingelesene Mail-Berichte zählen nur auf dem Gerät mit, auf dem du sie eingelesen hast.</p>
+  </section>
+</div>
+<div class="seite" id="t-lohn" hidden>
   <div class="cols">
   <div>
   <section>
@@ -102,7 +172,6 @@ td.neg{color:var(--err)}
     <p class="msg" id="empmsg" role="status"></p>
     <p class="note">„Senden“ erstellt den Monatsbericht des Mitarbeiters als PDF und öffnet dein Mailprogramm zum Versand an den Steuerberater.</p>
   </section>
-
   <section>
     <h2>Arbeitszeitkonto</h2>
     <div class="tw"><table id="ksum"></table></div>
@@ -137,7 +206,6 @@ td.neg{color:var(--err)}
     <p class="note">Diese Werte sind nur auf diesem Gerät gespeichert.</p>
   </section>
   </div>
-
   <section>
     <h2>Zahlungen</h2>
     <form id="pform" novalidate autocomplete="off">
@@ -167,14 +235,15 @@ td.neg{color:var(--err)}
     <p class="note" id="pstate" role="status"></p>
     <p class="note">Zahlungen siehst nur du. Sie stehen nicht in den PDFs, in der CSV-Tabelle und in der Mail an den Steuerberater. Ausnahme: die Jahresübersicht, wenn du dort das Häkchen setzt.</p>
   </section>
-
   </div>
-
+</div>
+<div class="seite" id="t-abr" hidden>
   <section>
     <h2>Für die Rechnungsstellung</h2>
     <div class="grid2 grid4">
       <label>Sortieren
         <select id="bsort">
+          <option value="tap">Baustellen zum Antippen</option>
           <option value="site">Nach Baustelle, mit Tagen</option>
           <option value="sum">Nach Baustelle, nur Summen</option>
           <option value="day">Nach Tagen</option>
@@ -189,53 +258,78 @@ td.neg{color:var(--err)}
       <label>Bis
         <input type="date" id="bto">
       </label>
+      <label id="bstl">Anzeigen
+        <select id="bstate">
+          <option value="">Alle Stunden</option>
+          <option value="open">Nur offene</option>
+          <option value="done">Nur abgerechnete</option>
+        </select>
+      </label>
     </div>
+    <p id="bstand" style="margin:12px 0 0;font-weight:700"></p>
+    <ul id="bcards" style="margin-top:8px"></ul>
     <div class="tw" style="margin-top:12px"><table id="bysite"></table></div>
+    <div id="bhome"><div id="bact">
     <div class="row" style="margin-top:12px">
       <button type="button" class="go" id="bpdf">Für Rechnung als PDF</button>
       <button type="button" id="bcsv">Für Rechnung als CSV</button>
     </div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" id="bmark">Als abgerechnet markieren</button>
+      <button type="button" id="bundo" hidden>Abrechnung zurücknehmen</button>
+    </div>
     <p class="msg" id="bmsg" role="status"></p>
+    </div></div>
+    <p class="note">Rot = abgerechnet. Tippe auf eine Baustelle, um alle Mitarbeiter und Tage zu sehen und sie abzurechnen.</p>
   </section>
-
-  <div class="cols">
+</div>
+<div class="seite" id="t-betr" hidden>
   <section>
-    <h2>Jahresübersicht</h2>
-    <div class="grid2">
-      <label>Jahr
-        <select id="yyear"></select>
-      </label>
-      <label>Mitarbeiter
-        <select id="yemp"></select>
-      </label>
-    </div>
-    <div class="tw" style="margin-top:8px"><table id="ytab"></table></div>
-    <label style="display:flex;align-items:center;gap:12px;min-height:48px;margin:8px 0">
-      <input type="checkbox" id="ypay" style="width:24px;height:24px;min-height:0;flex:none"> Zahlungen mit ausgeben
-    </label>
+    <h2>Mein Konto</h2>
+    <p id="ktoinfo" style="margin:0 0 12px"></p>
     <div class="row">
-      <button type="button" class="go" id="ypdf">Jahr als PDF</button>
-      <button type="button" id="ycsv">Jahr als CSV für Excel</button>
+      <button type="button" id="pwbtn">Passwort ändern</button>
+      <button type="button" id="neues">Was ist neu?</button>
+      <button type="button" class="del" id="logout">Abmelden</button>
     </div>
-    <p class="msg" id="ymsg" role="status"></p>
-    <p class="note">Eingelesene Mail-Berichte zählen nur auf dem Gerät mit, auf dem du sie eingelesen hast.</p>
   </section>
-
-  <section>
-    <h2>Alle Einträge</h2>
-    <label>Sortieren
-      <select id="asort">
-        <option value="day">Nach Tagen</option>
-        <option value="site">Nach Baustelle</option>
-      </select>
-    </label>
-    <div class="tw" style="margin-top:8px"><table id="all"></table></div>
-    <p class="note">Die Reihenfolge gilt auch für „Übersicht als PDF“ und „Tabelle (CSV für Excel)“.</p>
+  <section id="sitebox" hidden>
+    <h2>Baustellen</h2>
+    <div class="cols">
+    <div>
+      <form id="sform" novalidate autocomplete="off">
+        <label class="full">Neue Baustelle
+          <input type="text" id="sneu" maxlength="120" placeholder="z. B. Neubau Müller">
+        </label>
+        <div class="row"><button type="submit" class="go">In die Liste aufnehmen</button></div>
+        <p class="msg" id="smsg" role="status"></p>
+      </form>
+      <div id="sfremd" hidden>
+        <h3>Eingetippt, aber nicht in der Liste</h3>
+        <ul id="sfl"></ul>
+      </div>
+    </div>
+    <div>
+      <h3>Liste für alle Mitarbeiter</h3>
+      <ul id="slist"></ul>
+    </div>
+    </div>
   </section>
-  </div>
-
-  <details id="setbox">
-    <summary>Einstellungen</summary>
+  <div class="schmal">
+  <section id="sibox">
+    <h2>Datensicherung</h2>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="go" id="simake">Sicherung erstellen</button>
+      <button type="button" id="siload">Sicherung prüfen</button>
+      <input type="file" id="sifile" accept=".json,application/json" hidden>
+    </div>
+    <div class="row" style="margin-top:10px"><button type="button" id="siback" hidden></button></div>
+    <p class="msg" id="simsg" role="status"></p>
+    <p class="note" id="silast"></p>
+    <p class="note">Die Datei enthält alle Stunden, Notizen, Zahlungen, Baustellen, Planungen und die Kontowerte. Sie enthält Lohndaten, also nur an einem sicheren Ort ablegen. „Prüfen“ vergleicht eine Sicherung mit dem heutigen Stand und ändert nichts. Zurückgeholt wird nur, was fehlt oder gelöscht wurde. Notizen werden gesichert, aber nicht zurückgeholt.</p>
+  </section>
+  <section id="setbox">
+    <h2>Einstellungen</h2>
     <div class="grid2" style="margin-top:8px">
       <label>E-Mail Steuerberater / Lohnbüro
         <input type="email" id="taxmail" autocomplete="off" placeholder="z. B. lohn@steuerbuero.de">
@@ -244,22 +338,105 @@ td.neg{color:var(--err)}
         <input type="text" id="firm" autocomplete="organization" placeholder="z. B. Montagebau Lesch">
       </label>
     </div>
+  </section>
+  <details id="impbox">
+    <summary>Berichte aus Mails einlesen</summary>
+  <div class="plane" style="margin-top:8px">
+    <div class="row">
+      <button type="button" class="go" id="imp">Berichte laden (.json)</button>
+      <input type="file" id="impfile" accept=".json,application/json" multiple hidden>
+    </div>
+    <p class="msg" id="impmsg" role="status"></p>
+    <p class="note">Wähle die .json-Dateien aus den Mails deiner Mitarbeiter, gern mehrere auf einmal. Ein neuerer Bericht desselben Mitarbeiters ersetzt den älteren. Einträge, die schon online sind, werden nicht doppelt gezählt.</p>
+  </div>
   </details>
   <details>
     <summary>Eingelesene Berichte verwalten</summary>
     <ul id="reports"></ul>
+    <p class="note">Eingelesene Mail-Berichte bleiben nur auf diesem Gerät gespeichert.</p>
   </details>
+  </div>
+</div>
 </main>
-<footer>Eingelesene Mail-Berichte bleiben nur auf diesem Gerät gespeichert.</footer>
+<dialog id="bdlg" aria-labelledby="bdname">
+  <div class="kopf"><h2 id="bdname" tabindex="-1" autofocus style="outline:0"></h2><button type="button" id="bdzu">Zurück</button></div>
+  <p id="bdzeit" style="margin:12px 0 8px"></p>
+  <div class="row"><button type="button" id="bdall">Gesamte Zeit zeigen</button></div>
+  <div class="stats" style="margin:16px 0">
+    <div class="stat"><b id="bdsum"></b><span>Stunden</span></div>
+    <div class="stat"><b id="bdoff"></b><span>davon offen</span></div>
+    <div class="stat"><b id="bdabg"></b><span>abgerechnet</span></div>
+  </div>
+  <h3>Mitarbeiter</h3>
+  <div class="tw"><table id="bdemp"></table></div>
+  <div id="bdact" style="margin-top:16px"></div>
+  <h3>Alle Tage</h3>
+  <ul id="bdl"></ul>
+</dialog>
+<dialog id="edlg" style="max-width:560px">
+  <form id="eform" novalidate autocomplete="off">
+    <h2 class="full" style="margin:0">Eintrag ändern</h2>
+    <p class="full note" id="ewer" style="margin:0"></p>
+    <label class="full">Baustelle
+      <input type="text" id="esite">
+    </label>
+    <label>Tätigkeit
+      <input type="text" id="etask">
+    </label>
+    <label>Datum
+      <input type="date" id="edate">
+    </label>
+    <div class="grid3">
+      <label>Von
+        <input type="time" id="efrom">
+      </label>
+      <label>Bis
+        <input type="time" id="eto">
+      </label>
+      <label>Pause (Min.)
+        <input type="number" id="epause" min="0" step="5" inputmode="numeric">
+      </label>
+    </div>
+    <label class="full">Arbeitsstunden
+      <input type="text" id="ehours" inputmode="decimal">
+    </label>
+    <p class="msg" id="emsg" role="status"></p>
+    <div class="row">
+      <button type="submit" class="go" id="esave">Speichern</button>
+      <button type="button" id="ecancel">Abbrechen</button>
+      <button type="button" class="del" id="edel">Löschen</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="pwdlg">
+  <form id="pwform" novalidate style="grid-template-columns:1fr">
+    <h2 style="margin:0">Neues Passwort</h2>
+    <label>Neues Passwort (mind. 8 Zeichen)
+      <input type="password" id="pw1" autocomplete="new-password">
+    </label>
+    <label>Neues Passwort wiederholen
+      <input type="password" id="pw2" autocomplete="new-password">
+    </label>
+    <p class="msg" id="pwmsg" role="status"></p>
+    <div class="row"><button type="submit" class="go" id="pwsave">Passwort speichern</button><button type="button" id="pwcancel">Abbrechen</button></div>
+  </form>
+</dialog>
+<dialog id="sdlg">
+  <h2>Daten jetzt sichern?</h2>
+  <p>Du hast seit der letzten Sicherung etwas geändert. Die Datei landet bei deinen Downloads.</p>
+  <div class="row"><button type="button" class="go" id="sdja">Jetzt sichern</button><button type="button" id="sdnein">Später</button></div>
+</dialog>
 
 <script src="jspdf.umd.min.js"></script>
 <script src="jspdf.plugin.autotable.min.js"></script>
 <script src="config.js"></script>
+<script src="neu.js"></script>
 <script src="sync.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const LS='stundenkonto-chef-v1';
+const DEMO=(window.STUNDEN_CONFIG||{}).demo||'',PRE=DEMO?'stundentest-'+DEMO+'-':''; // Testversion: eigener Speicher
+const LS=PRE+'stundenkonto-chef-v1';
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const fmtD=s=>{const[y,m,d]=s.split('-');return d+'.'+m+'.'+y};
@@ -273,8 +450,8 @@ const msg=(id,t,e)=>{const el=$(id);el.textContent=t;el.className='msg'+(e?' e':
 let reports={}; // "Name|YYYY-MM" -> {employee,month,created,entries:[]}
 try{reports=JSON.parse(localStorage.getItem(LS)||'{}').reports||{}}catch(e){}
 // Standardwerte (auf jedem Gerät vorbelegt, unter Einstellungen änderbar)
-let cfg={taxmail:'i.alberts@stb-bischof.de',firm:'Montagebau Lesch',bsort:'site',asort:'day',emp:{}}; // emp: Name -> {fest,rate,start,carry,pers}
-try{const c=JSON.parse(localStorage.getItem(LS)||'{}').cfg||{};for(const k in cfg)if(c[k])cfg[k]=c[k]}catch(e){}
+let cfg={tap:0,taxmail:DEMO?'test@example.com':'i.alberts@stb-bischof.de',firm:DEMO?'Testbetrieb':'Montagebau Lesch',bsort:'tap',asort:'day',emp:{}}; // emp: Name -> {fest,rate,start,carry,pers}
+try{const c=JSON.parse(localStorage.getItem(LS)||'{}').cfg||{};for(const k in cfg)if(c[k])cfg[k]=c[k];if(!cfg.tap){cfg.tap=1;cfg.bsort='tap'}}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports,cfg}))}catch(e){}};
 
 let online={}; // Monat -> Zeilen aus der Datenbank
@@ -307,7 +484,7 @@ function table(el,head,body,foot,numCols){
   head.forEach((h,i)=>{const c=document.createElement('th');c.textContent=h;if(numCols.includes(i))c.className='n';th.append(c)});
   const tb=el.createTBody();
   if(!body.length){const c=tb.insertRow().insertCell();c.colSpan=head.length;c.textContent='Keine Daten für diesen Monat.';c.style.color='var(--mute)'}
-  for(const r of body){const tr=tb.insertRow();if(r.sub)tr.style.color='var(--mute)';if(r.bold)tr.className='b';(r.cells||r).forEach((v,i)=>{const c=tr.insertCell();c.textContent=String(v).trim();if(r.sub&&!i)c.style.paddingLeft='24px';if(numCols.includes(i))c.className='n'})}
+  for(const r of body){const tr=tb.insertRow();if(r.sub)tr.style.color='var(--mute)';tr.className=[r.bold?'b':'',r.e&&r.e.billed?'abger':''].join(' ').trim();(r.cells||r).forEach((v,i)=>{const c=tr.insertCell();if(!i&&canEdit(r.e)){const b=document.createElement('button');b.type='button';b.className='lk';b.textContent=String(v).trim();b.setAttribute('aria-label','Eintrag vom '+b.textContent+' ändern');b.onclick=()=>openEntry(r.e);c.append(b)}else c.textContent=String(v).trim();if(r.sub&&!i)c.style.paddingLeft='24px';if(numCols.includes(i))c.className='n'})}
   if(foot){const tf=el.createTFoot().insertRow();foot.forEach((v,i)=>{const c=tf.insertCell();c.textContent=v;if(numCols.includes(i))c.className='n'})}
 }
 
@@ -343,7 +520,7 @@ function render(){
     c.append(b,d);
   });
   table($('all'),['Datum','Mitarbeiter','Baustelle','Tätigkeit','Zeit','Std.'],
-    sorted(list,cfg.asort).map(e=>[fmtD(e.date).slice(0,6),e.emp,e.site,e.task,zeit(e),fh(e.hours)]),null,[5]);
+    sorted(list,cfg.asort).map(e=>({e,cells:[fmtD(e.date).slice(0,6),e.emp,e.site,e.task,zeit(e),fh(e.hours)]})),null,[5]);
   const ul=$('reports');ul.textContent='';
   const keys=Object.keys(reports).sort((a,b)=>reports[b].month.localeCompare(reports[a].month)||a.localeCompare(b));
   if(!keys.length){const li=document.createElement('li');li.className='empty';li.textContent='Noch keine Berichte eingelesen.';ul.append(li)}
@@ -355,7 +532,7 @@ function render(){
     let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Wirklich?';return}delete reports[k];save();render()};
     li.append(s,b);ul.append(li);
   }
-  renderPays();renderYear();renderBill();renderKonto();
+  renderPays();renderYear();renderBill();renderKonto();renderSites();renderPlans();renderSi();
 }
 
 // ---------- Monate nachladen
@@ -385,21 +562,74 @@ function billRows(){
   const r=billRange();if(!r)return [];
   return monthsBetween(r[0].slice(0,7),r[1].slice(0,7)).flatMap(rows).filter(e=>e.date>=r[0]&&e.date<=r[1]);
 }
-const billList=()=>billRows().filter(e=>!$('bsite').value||siteKey(e)===$('bsite').value);
+const billSite=()=>billRows().filter(e=>!$('bsite').value||siteKey(e)===$('bsite').value);
+const billList=()=>{const s=$('bstate').value;return billSite().filter(e=>!s||(s==='done')===!!e.billed)};
 function billTable(list){
   const t=fh(sum(list));
   if(cfg.bsort==='sum')return {head:['Baustelle / Mitarbeiter','Tätigkeiten','Stunden'],body:siteBody(list),foot:['Summe','',t],num:2};
-  if(cfg.bsort==='day')return {head:['Datum','Baustelle','Mitarbeiter','Tätigkeit','Zeit','Std.'],body:list.map(e=>({cells:[fmtD(e.date),siteName(e),e.emp,e.task,zeit(e),fh(e.hours)]})),foot:['Summe','','','','',t],num:5};
+  if(cfg.bsort==='day')return {head:['Datum','Baustelle','Mitarbeiter','Tätigkeit','Zeit','Std.'],body:list.map(e=>({e,cells:[fmtD(e.date),siteName(e),e.emp,e.task,zeit(e),fh(e.hours)]})),foot:['Summe','','','','',t],num:5};
   return {head:['Baustelle / Datum','Mitarbeiter','Tätigkeit','Zeit','Std.'],num:4,foot:['Summe','','','',t],
-    body:bySite(list).flatMap(s=>[{bold:true,cells:[s.name,'','','',fh(sum(s.list))]},...s.list.map(e=>({sub:true,cells:['   '+fmtD(e.date),e.emp,e.task,zeit(e),fh(e.hours)]}))])};
+    body:bySite(list).flatMap(s=>[{bold:true,cells:[s.name,'','','',fh(sum(s.list))]},...s.list.map(e=>({e,sub:true,cells:['   '+fmtD(e.date),e.emp,e.task,zeit(e),fh(e.hours)]}))])};
 }
 function renderBill(){
   const all=billRows(),cur=$('bsite').value,opts=bySite(all).map(s=>[s.key,s.name]);
   if(cur&&!opts.some(o=>o[0]===cur))opts.push([cur,$('bsite').selectedOptions[0].textContent]); // Auswahl nicht still zurücksetzen
   fillSelect($('bsite'),[['','Alle Baustellen'],...opts],cur);
-  const list=billList(),t=billTable(list);
+  const list=billList(),t=billTable(list),site=billSite(),offen=site.filter(e=>!e.billed),done=site.filter(e=>e.billed);
+  $('bstand').textContent=site.length?'Offen: '+fh(sum(offen))+' Std. · Abgerechnet: '+fh(sum(done))+' Std.':'';
+  billArm='';$('bmark').textContent='Als abgerechnet markieren';$('bundo').textContent='Abrechnung zurücknehmen';
+  $('bmark').disabled=!list.some(e=>!e.billed&&canEdit(e));$('bundo').hidden=!list.some(e=>e.billed&&canEdit(e));
+  const tap=cfg.bsort==='tap';$('bcards').hidden=!tap;$('bysite').parentElement.hidden=tap&&!!list.length;
+  renderCards(tap?list:[]);renderSite();
   table($('bysite'),t.head,t.body,list.length?t.foot:null,[t.num]);
   if(!list.length)$('bysite').tBodies[0].rows[0].cells[0].textContent=billRange()?'Keine Stunden in diesem Zeitraum.':'Bitte einen gültigen Zeitraum wählen (Von vor Bis, höchstens 10 Jahre).';
+}
+const spanne=l=>{const d=l.map(e=>e.date).sort(),a=d[0],b=d[d.length-1];return a===b?fmtD(a):fmtD(a)+' bis '+fmtD(b)};
+const punkt=(t,k,r,rot,f)=>{const {el}=Neu,b=el('button',{type:'button',onclick:f},el('span',{className:'t',textContent:t}),el('span',{className:'k',textContent:k}),...r.filter(Boolean).map(x=>el('span',{className:'r',textContent:x})));return el('li',{className:rot?'abger':''},b)};
+function renderCards(list){
+  const offen=s=>sum(s.list.filter(e=>!e.billed)),fertig=s=>s.list.every(e=>e.billed);
+  $('bcards').replaceChildren(...bySite(list).sort((a,b)=>fertig(a)-fertig(b)).map(s=>{
+    const n=new Set(s.list.map(e=>e.emp)).size,o=offen(s);
+    return punkt(s.name+'  ›',fh(sum(s.list))+' Std.',[n+' Mitarbeiter · '+spanne(s.list),fertig(s)?'Abgerechnet':o<sum(s.list)?'Offen: '+fh(o)+' Std.':''],fertig(s),()=>openSite(s.key,s.name));
+  }));
+}
+// ---------- Fenster für eine Baustelle. Nutzt Auswahl und Knöpfe der Rechnungsstellung, danach steht alles wie vorher.
+let siteWar=null;
+function openSite(key,name){
+  siteWar={site:$('bsite').value,state:$('bstate').value,from:$('bfrom').value,to:$('bto').value,y:scrollY};
+  $('bsite').value=key;$('bstate').value='';$('bdname').textContent=name;msg('bmsg','');
+  $('bdact').append($('bstl'),$('bact'));$('bdall').hidden=false;
+  $('bdlg').showModal();renderBill();$('bdlg').scrollTop=0;
+}
+$('bdlg').addEventListener('close',()=>{
+  const w=siteWar;siteWar=null;if(!w)return;
+  $('bfrom').closest('.grid2').append($('bstl'));$('bhome').append($('bact'));
+  $('bsite').value=w.site;$('bstate').value=w.state;$('bfrom').value=w.from;$('bto').value=w.to;
+  msg('bmsg','');renderBill();scrollTo(0,w.y);
+});
+$('bdzu').onclick=()=>$('bdlg').close();
+$('bdall').onclick=async()=>{
+  const b=$('bdall');b.disabled=true;b.textContent='Lädt …';
+  try{
+    let ms=Object.values(reports).map(r=>r.month);
+    if(Cloud.user)for(const o of['asc','desc']){const r=await Cloud.rest('entries?select=date&deleted=eq.false&order=date.'+o+'&limit=1');if(r&&r[0])ms.push(r[0].date.slice(0,7))}
+    ms.push($('bfrom').value.slice(0,7),$('bto').value.slice(0,7));ms.sort();
+    if(!siteWar)return;
+    $('bfrom').value=ms[0]+'-01';$('bto').value=lastDay(ms[ms.length-1]);
+    await billLoad(true);b.hidden=true;
+  }catch(e){msg('bmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+  finally{b.disabled=false;b.textContent='Gesamte Zeit zeigen'}
+};
+function renderSite(){
+  if(!siteWar)return;
+  const all=billSite(),list=billList(),off=l=>sum(l.filter(e=>!e.billed)),g=group(all,e=>e.emp),r=billRange();
+  $('bdzeit').textContent='Zeitraum: '+(r?fmtD(r[0])+' bis '+fmtD(r[1]):'');
+  $('bdsum').textContent=fh(sum(all));$('bdoff').textContent=fh(off(all));$('bdabg').textContent=fh(sum(all)-off(all));
+  table($('bdemp'),['Name','Tage','Stunden','Offen'],Object.keys(g).sort().map(n=>[n,String(new Set(g[n].map(e=>e.date)).size),fh(sum(g[n])),fh(off(g[n]))]),all.length?['Summe',String(new Set(all.map(e=>e.date)).size),fh(sum(all)),fh(off(all))]:null,[1,2,3]);
+  $('bdl').replaceChildren(...list.map(e=>punkt(WD[new Date(e.date+'T12:00').getDay()]+' '+fmtD(e.date)+' · '+e.emp,fh(e.hours)+' Std.',
+    [[e.task,zeit(e)+(+e.pause?' (Pause '+e.pause+' Min.)':'')].filter(Boolean).join(' · '),e.billed?'Abgerechnet am '+fmtD(e.billed):''],e.billed,
+    ()=>canEdit(e)?openEntry(e):msg('bmsg','Dieser Eintrag kommt aus einem Mail-Bericht und lässt sich hier nicht ändern.',true))));
+  if(!list.length)$('bdl').append(Neu.el('li',{className:'empty',textContent:'Keine Stunden in dieser Auswahl.'}));
 }
 async function billLoad(force){
   const r=billRange();if(!r)return 'Der Zeitraum stimmt nicht.';
@@ -407,6 +637,19 @@ async function billLoad(force){
 }
 $('bsort').onchange=()=>{cfg.bsort=$('bsort').value;save();renderBill()};
 $('asort').onchange=()=>{cfg.asort=$('asort').value;save();render()};
+let billArm='';
+async function bill(id,done){
+  const l=billList().filter(e=>!!e.billed!==done&&canEdit(e)),b=$(id);if(!l.length)return;
+  if(billArm!==id){renderBill();billArm=id;const n=bySite(l).length;b.textContent='Wirklich? '+l.length+(l.length===1?' Eintrag, ':' Einträge, ')+fh(sum(l))+' Std.'+(n>1?', '+n+' Baustellen':'');return}
+  b.disabled=true;msg('bmsg','Wird gespeichert …');
+  try{await patchEntries(l.map(e=>e.id),{billed:done?today():null});render();
+    const rest=done?billList().filter(e=>!e.billed&&!canEdit(e)).length:0;
+    msg('bmsg',(done?'Als abgerechnet markiert: ':'Wieder offen: ')+fh(sum(l))+' Std.'+(rest?' '+rest+' Einträge aus Mail-Berichten lassen sich nicht markieren.':''))}
+  catch(e){render();msg('bmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+}
+$('bmark').onclick=()=>bill('bmark',true);
+$('bundo').onclick=()=>bill('bundo',false);
+$('bstate').onchange=()=>{renderBill();msg('bmsg','')};
 $('bsite').onchange=()=>{renderBill();msg('bmsg','')};
 $('bfrom').onchange=$('bto').onchange=()=>{renderBill();msg('bmsg','');if(billRange())billLoad()};
 async function billExport(kind){
@@ -414,12 +657,12 @@ async function billExport(kind){
   if(kind==='pdf'&&!window.jspdf)return msg('bmsg','PDF-Bibliothek nicht geladen.',true);
   const warn=await billLoad(),[a,b]=billRange(),list=billList();
   if(!list.length)return msg('bmsg','Keine Stunden in diesem Zeitraum.'+(warn?' '+warn:''),true);
-  const site=$('bsite').value?$('bsite').selectedOptions[0].textContent:'';
-  const name='Rechnungsstellung_'+a+'_bis_'+b+(site?'_'+safe(site):'')+'.'+kind;
+  const st=$('bstate').value,site=$('bsite').value?$('bsite').selectedOptions[0].textContent:'';
+  const name='Rechnungsstellung_'+a+'_bis_'+b+(site?'_'+safe(site):'')+(st==='open'?'_offen':st==='done'?'_abgerechnet':'')+'.'+kind;
   if(kind==='csv'){
     const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-    const lines=[['Baustelle','Datum','Mitarbeiter','Tätigkeit','Von','Bis','Pause (Min.)','Stunden'],
-      ...sorted(list,cfg.bsort).map(e=>[siteName(e),fmtD(e.date),e.emp,e.task,e.from,e.to,e.pause,fh2(e.hours)])];
+    const lines=[['Baustelle','Datum','Mitarbeiter','Tätigkeit','Von','Bis','Pause (Min.)','Stunden','Abgerechnet am'],
+      ...sorted(list,cfg.bsort).map(e=>[siteName(e),fmtD(e.date),e.emp,e.task,e.from,e.to,e.pause,fh2(e.hours),e.billed?fmtD(e.billed):''])];
     download(new Blob(['\ufeff'+lines.map(c=>c.map(q).join(';')).join('\r\n')],{type:'text/csv'}),name);
   }else{
     const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),W=doc.internal.pageSize.getWidth(),t=billTable(list);
@@ -427,7 +670,7 @@ async function billExport(kind){
     doc.setFontSize(11);doc.text(fmtD(a)+' bis '+fmtD(b),W-14,20,{align:'right'});
     doc.setFont('helvetica','normal');doc.setFontSize(10);
     let y=28;if(cfg.firm){doc.text('Firma: '+cfg.firm,14,y);y+=5}
-    doc.text(doc.splitTextToSize('Baustelle: '+(site||'Alle'),W-28),14,y);y+=5*doc.splitTextToSize('Baustelle: '+(site||'Alle'),W-28).length;
+    doc.text(doc.splitTextToSize('Baustelle: '+(site||'Alle')+(st==='open'?' (nur offene Stunden)':st==='done'?' (nur abgerechnete Stunden)':''),W-28),14,y);y+=5*doc.splitTextToSize('Baustelle: '+(site||'Alle')+(st==='open'?' (nur offene Stunden)':st==='done'?' (nur abgerechnete Stunden)':''),W-28).length;
     if(warn){doc.setTextColor(179,38,30);doc.text('Achtung: '+warn,14,y);doc.setTextColor(17);y+=5}
     doc.autoTable({styles:{font:'helvetica',fontSize:9,cellPadding:2,lineColor:[190,190,185],lineWidth:.2,textColor:[17,17,17]},
       headStyles:{fillColor:[230,230,226],textColor:[17,17,17],fontStyle:'bold'},footStyles:{fillColor:[255,230,0],textColor:[17,17,17],fontStyle:'bold'},
@@ -635,7 +878,7 @@ function yearPdf(y,emp,list,pl,withPay,warn){
 }
 
 // ---------- Zahlungen (nur für den Chef). Erst auf dem Gerät gespeichert, dann online übertragen.
-const PLS='stundenkonto-chef-zahlungen-v1';
+const PLS=PRE+'stundenkonto-chef-zahlungen-v1';
 const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
 let pays={}; // id -> {id,employee,date,amount,note,deleted,ts,dirty}
 let payEdit=null, paySync='', payBusy=false;
@@ -675,7 +918,8 @@ function renderPays(){
     let armed=false;del.onclick=()=>{
       if(!armed){armed=true;del.textContent='Wirklich?';return}
       pays[p.id]={...pays[p.id],deleted:true,ts:Date.now(),dirty:true};savePays();if(payEdit===p.id)payReset();
-      msg('pmsg','Zahlung gelöscht.');renderPays();renderKonto();syncPays()};
+      msg('pmsg','');renderPays();renderKonto();syncPays();
+      Neu.toast('Zahlung gelöscht.',()=>{pays[p.id]={...pays[p.id],deleted:false,ts:Math.max(Date.now(),+pays[p.id].ts+1),dirty:true};savePays();renderPays();renderKonto();syncPays();Neu.toast('Zahlung wiederhergestellt.')})};
     box.append(ed,del);li.append(t,box);ul.append(li);
   }
   const g=group(all,p=>p.employee);
@@ -838,6 +1082,263 @@ $('pdf').onclick=()=>{
   download(doc.output('blob'),'Monatsuebersicht_'+m+'.pdf');msg('expmsg','Gespeichert: Monatsuebersicht_'+m+'.pdf');
 };
 
+// ---------- Einträge ändern (nur online gespeicherte)
+const {el:mk$}=Neu;
+let sites=[],plans=[],leute=new Map(),edit=null,edArm=false;
+function canEdit(e){return !!(e&&e.user_id&&Cloud.user)}
+function putRows(l){for(const r of l){for(const m in online)online[m]=online[m].filter(e=>e.id!==r.id);const m=r.date.slice(0,7);if(online[m]){online[m].push(r);online[m].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}}}
+async function patchEntries(ids,body){
+  let n=0;
+  for(let i=0;i<ids.length;i+=100){
+    const r=await Cloud.rest('entries?id=in.('+ids.slice(i,i+100).map(encodeURIComponent).join(',')+')',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(body)})||[];
+    putRows(r);n+=r.length;
+  }
+  if(n<ids.length)throw new Error('Nicht alle Einträge wurden geändert. Bitte „Aktualisieren“ und nochmal versuchen.');
+}
+const beschr=e=>[fmtD(e.date),siteName(e),e.task,zeit(e)+(+e.pause?' (Pause '+e.pause+' Min.)':''),fh(+e.hours)+' Std.'].filter(Boolean).join(', ');
+async function saveEntry(e,body){ // schlägt fehl, wenn der Mitarbeiter den Eintrag inzwischen geändert hat
+  const own=e.user_id===Cloud.user.id,note='Am '+fmtD(today())+(body.deleted?' gelöscht: ':' geändert, vorher: ')+beschr(e);
+  const r=await Cloud.rest('entries?id=eq.'+encodeURIComponent(e.id)+'&ts=eq.'+e.ts,{method:'PATCH',headers:{Prefer:'return=representation'},
+    body:JSON.stringify({...body,ts:Math.max(Date.now(),+e.ts+1),...(own?{}:{chef_edit:(e.chef_edit?e.chef_edit+'\n':'')+note})})});
+  if(!r||!r.length)throw new Error('Der Eintrag wurde inzwischen geändert. Bitte „Aktualisieren“ und nochmal versuchen.');
+  putRows(r);return r[0];
+}
+const min=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+function openEntry(e){
+  edit=e;edArm=false;$('edel').textContent='Löschen';
+  $('ewer').textContent=e.emp+(e.billed?'. Achtung: schon abgerechnet am '+fmtD(e.billed)+'.':'')+(e.chef_edit?' '+e.chef_edit:'');
+  $('esite').value=e.site;$('etask').value=e.task;$('edate').value=e.date;$('efrom').value=e.from;$('eto').value=e.to;$('epause').value=e.pause||0;$('ehours').value=fh2(e.hours);
+  msg('emsg','');$('edlg').showModal();
+}
+for(const k of['efrom','eto','epause'])$(k).addEventListener('input',()=>{
+  const a=$('efrom').value,b=$('eto').value;if(!a||!b)return;
+  if(min(b)<=min(a))return msg('emsg','„Bis“ muss nach „Von“ liegen.',true);
+  msg('emsg','');$('ehours').value=fh2(Math.max(0,(min(b)-min(a)-(+$('epause').value||0))/60));
+});
+const felder=e=>({date:e.date,site:e.site,task:e.task,from:e.from,to:e.to,pause:+e.pause||0,hours:+e.hours,deleted:false});
+async function zurueck(neu,alt){
+  try{await saveEntry(neu,felder(alt));render();renderDay();Neu.toast('Rückgängig gemacht.')}
+  catch(e){Neu.toast(e.net?'Kein Netz, bitte später nochmal.':e.message)}
+}
+async function edDo(f,text){
+  $('esave').disabled=$('edel').disabled=true;msg('emsg','Wird gespeichert …');
+  try{const alt=edit,r=await f();$('edlg').close();render();renderDay();Neu.toast(text,()=>zurueck(r,alt))}
+  catch(e){msg('emsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+  finally{$('esave').disabled=$('edel').disabled=false}
+}
+$('eform').onsubmit=ev=>{
+  ev.preventDefault();
+  const site=Neu.norm($('esite').value),date=$('edate').value,from=$('efrom').value,to=$('eto').value,hours=parseNum($('ehours').value);
+  if(!site)return msg('emsg','Bitte die Baustelle wählen.',true);
+  if(!date)return msg('emsg','Bitte das Datum eintragen.',true);
+  if(from&&to&&min(to)<=min(from))return msg('emsg','„Bis“ muss nach „Von“ liegen.',true);
+  if(hours===null||hours<=0||hours>24)return msg('emsg','Bitte die Arbeitsstunden eintragen, z. B. 7,5.',true);
+  const n={date,site,task:$('etask').value.trim(),from,to,pause:from&&to?Math.max(0,+$('epause').value||0):0,hours};
+  if(Object.keys(n).every(k=>k==='pause'||k==='hours'?+n[k]===+edit[k]:n[k]===edit[k]))return $('edlg').close();
+  edDo(()=>saveEntry(edit,n),'Eintrag von '+edit.emp+' geändert.');
+};
+$('edel').onclick=()=>{if(!edArm){edArm=true;$('edel').textContent='Wirklich löschen?';return}edDo(()=>saveEntry(edit,{deleted:true}),'Eintrag von '+edit.emp+' gelöscht.')};
+$('ecancel').onclick=()=>$('edlg').close();
+
+// ---------- Baustellenliste
+const chefSites=()=>sites.filter(s=>s.active).map(s=>s.name).sort((a,b)=>a.localeCompare(b,'de'));
+const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const upsert=(t,r)=>Cloud.rest(t+'?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(r)});
+let needs=[];
+const loadNeeds=async()=>{needs=await Cloud.all('needs?select=*&deleted=eq.false&date=gte.'+Neu.tag(-14)+'&order=ts.asc')};
+async function loadLists(){
+  await loadNeeds();
+  sites=await Cloud.all('sites?select=*&deleted=eq.false&order=name.asc');
+  await loadPlans();
+}
+async function sDo(f,text){
+  msg('smsg','Wird gespeichert …');
+  try{const t=await f();sites=await Cloud.all('sites?select=*&deleted=eq.false&order=name.asc');render();renderDay();msg('smsg',t||text)}
+  catch(e){render();msg('smsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+}
+const putSite=(s,x)=>upsert('sites',[{id:s.id,name:s.name,active:s.active,deleted:false,ts:Date.now(),...x}]);
+async function umbenennen(alt,neu){ // alle Einträge und Planungen mit dem alten Namen
+  const all=(await Cloud.all('entries?select=*&deleted=eq.false&order=date.asc,id.asc')).filter(e=>siteKey(e)===Neu.key(alt)&&e.site!==neu);
+  for(const e of all)await saveEntry(e,{site:neu});
+  const pl=(await Cloud.all('plans?select=*&deleted=eq.false&order=date.asc,id.asc')).filter(p=>siteKey(p)===Neu.key(alt)&&p.site!==neu);
+  if(pl.length){await upsert('plans',pl.map(({updated_at,...p})=>({...p,site:neu,ts:Date.now()})));await loadPlans()}
+  for(const r of (await Cloud.all('needs?select=*&deleted=eq.false&order=ts.asc')).filter(r=>siteKey(r)===Neu.key(alt)&&r.site!==neu))
+    await Cloud.rest('needs?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({site:neu,ts:Date.now()})});
+  await loadNeeds();
+  return all.length;
+}
+$('sform').onsubmit=ev=>{
+  ev.preventDefault();const n=Neu.norm($('sneu').value),da=sites.find(s=>Neu.key(s.name)===Neu.key(n));
+  if(!n)return msg('smsg','Bitte einen Namen eintragen.',true);
+  if(da&&da.active)return msg('smsg','„'+da.name+'“ steht schon in der Liste.',true);
+  $('sneu').value='';sDo(()=>da?putSite(da,{active:true}):putSite({id:nid('b'),name:n,active:true}),'„'+n+'“ steht jetzt in der Liste.');
+};
+const zeile=(...k)=>{const li=mk$('li',{},...k.map(x=>{if(x.tagName!=='BUTTON')return x;const s=mk$('span',{},x);s.style.display='contents';return s}));li.style.cssText='display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:10px 0';k[0].style.flex='1 1 160px';return li};
+const klein=(t,f,c)=>{const b=mk$('button',{type:'button',textContent:t,onclick:f,className:c||''});b.style.minHeight='44px';return b};
+let sOffen='';
+function renderSites(){
+  $('sitebox').hidden=!Cloud.user;if(!Cloud.user)return;
+  if($('sitebox').contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&document.activeElement.id!=='sneu')return; // nicht beim Umbenennen stören
+  const l=[...sites].sort((a,b)=>b.active-a.active||a.name.localeCompare(b.name,'de'));
+  $('slist').replaceChildren(...l.map(s=>{
+    if(sOffen===s.id){
+      const inp=mk$('input',{type:'text',value:s.name,maxLength:120});inp.setAttribute('aria-label','Neuer Name');
+      const zu=()=>{sOffen='';inp.blur();renderSites()};
+      return zeile(inp,klein('Speichern',()=>{
+        const n=Neu.norm(inp.value),da=sites.find(x=>x.id!==s.id&&Neu.key(x.name)===Neu.key(n));
+        if(!n)return msg('smsg','Bitte einen Namen eintragen.',true);
+        if(da)return msg('smsg','„'+da.name+'“ gibt es schon.',true);
+        if(n===s.name)return zu();
+        zu();sDo(async()=>{await putSite(s,{name:n});const k=await umbenennen(s.name,n);return '„'+s.name+'“ heißt jetzt „'+n+'“, '+k+(k===1?' Eintrag':' Einträge')+' angepasst.'});
+      },'go'),klein('Abbrechen',zu));
+    }
+    const t=mk$('div',{},mk$('b',{textContent:s.name}));if(!s.active){t.append(mk$('div',{className:'sub',textContent:'Fertig, für Mitarbeiter ausgeblendet'}))}
+    return zeile(t,klein('Umbenennen',()=>{sOffen=s.id;renderSites();$('slist').querySelector('input').focus()}),
+      klein(s.active?'Fertig':'Wieder öffnen',()=>sDo(()=>putSite(s,{active:!s.active}),s.active?'„'+s.name+'“ ist fertig und für Mitarbeiter ausgeblendet.':'„'+s.name+'“ ist wieder in der Liste.')));
+  }));
+  if(!l.length)$('slist').append(mk$('li',{className:'empty',textContent:'Noch keine Baustellen in der Liste.'}));
+  const fremd=bySite(Object.values(online).flat().filter(e=>!e.deleted&&(e.site||'').trim())).filter(x=>!sites.some(s=>Neu.key(s.name)===x.key));
+  $('sfremd').hidden=!fremd.length;
+  $('sfl').replaceChildren(...fremd.map(x=>{
+    const t=mk$('div',{},mk$('b',{textContent:x.name}),mk$('div',{className:'sub',textContent:x.list.length+(x.list.length===1?' Eintrag':' Einträge')+' · '+[...new Set(x.list.map(e=>e.employee))].join(', ')}));
+    const sel=mk$('select',{},mk$('option',{value:'',textContent:'Gehört zu …'}),...chefSites().map(n=>mk$('option',{value:n,textContent:n})));
+    sel.style.cssText='flex:0 1 180px;min-height:44px';sel.setAttribute('aria-label',x.name+' gehört zu');
+    let arm=false;const b=klein('Zusammenführen',()=>{
+      if(!arm){arm=true;b.textContent='Wirklich?';return}
+      const n=sel.value;sDo(async()=>{const k=await umbenennen(x.name,n);return k+(k===1?' Eintrag':' Einträge')+' von „'+x.name+'“ zu „'+n+'“ verschoben.'})});b.disabled=true;
+    sel.onchange=()=>{b.disabled=!sel.value;arm=false;b.textContent='Zusammenführen'};
+    return zeile(t,klein('Aufnehmen',()=>sDo(()=>putSite({id:nid('b'),name:x.name,active:true}),'„'+x.name+'“ steht jetzt in der Liste.')),sel,b);
+  }));
+}
+
+// ---------- Tagesplanung
+const plus=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+let pAb=today(),pEdit=null;
+async function loadPlans(){
+  plans=await Cloud.all('plans?select=*&deleted=eq.false&date=gte.'+pAb+'&date=lt.'+plus(pAb,7)+'&order=date.asc,time.asc');
+  const l=await Cloud.all('entries?select=user_id,employee,ts&deleted=eq.false&date=gte.'+plus(today(),-365)+'&order=ts.desc');
+  leute=new Map();for(const e of l)if(!leute.has(e.user_id))leute.set(e.user_id,e.employee||'Unbekannt');
+  werListe();
+}
+function werListe(){
+  const an=new Set([...$('plwer').querySelectorAll('input:checked')].map(x=>x.value));
+  const l=[...leute].filter(([id])=>!pEdit||id===pEdit.user_id).sort((a,b)=>a[1].localeCompare(b[1],'de'));
+  $('plwer').replaceChildren(...l.map(([id,n])=>{
+    const i=mk$('input',{type:'checkbox',value:id,checked:pEdit?true:an.has(id),disabled:!!pEdit});i.style.cssText='width:24px;height:24px;min-height:0;flex:none';
+    const lb=mk$('label',{},i,n);lb.style.cssText='display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px';return lb}));
+  if(!l.length)$('plwer').append(mk$('span',{className:'note',textContent:'Ein Mitarbeiter erscheint hier nach seinem ersten Eintrag.'}));
+}
+function planReset(){pEdit=null;$('pltime').value='';$('plnote').value='';$('plsave').textContent='Planen';$('plcancel').hidden=true;$('plwer').replaceChildren();werListe()}
+async function plDo(f,text,undo){
+  $('plsave').disabled=true;msg('plmsg','Wird gespeichert …');
+  try{await f();planReset();await loadPlans();renderPlans();msg('plmsg',undo?'':text);if(undo)Neu.toast(text,undo)}
+  catch(e){msg('plmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+  finally{$('plsave').disabled=false}
+}
+$('plform').onsubmit=ev=>{
+  ev.preventDefault();
+  const wer=[...$('plwer').querySelectorAll('input:checked')].map(x=>x.value),date=$('pldate').value,site=Neu.norm($('plsite').value);
+  if(!wer.length)return msg('plmsg','Bitte mindestens einen Mitarbeiter ankreuzen.',true);
+  if(!date)return msg('plmsg','Bitte den Tag wählen.',true);
+  if(!site)return msg('plmsg','Bitte die Baustelle wählen.',true);
+  const x={date,time:$('pltime').value,site,task:$('pltask').value.trim(),note:$('plnote').value.trim(),deleted:false,ts:Date.now()},neu=!pEdit;
+  const r=wer.map(u=>({id:neu?nid('p'):pEdit.id,user_id:u,employee:leute.get(u)||'',...x}));
+  if(date<pAb||date>=plus(pAb,7))pAb=date;
+  plDo(()=>upsert('plans',r),(neu?'Geplant: ':'Geändert: ')+site+' am '+fmtD(date)+' für '+r.map(p=>p.employee).join(', ')+'.');
+};
+$('plcancel').onclick=()=>{planReset();msg('plmsg','')};
+async function plWoche(n){pAb=n?plus(pAb,n):today();try{await loadPlans();await ensure(pAb.slice(0,7),plus(pAb,6).slice(0,7));msg('plmsg','')}catch(e){msg('plmsg',e.net?'Kein Netz.':e.message,true)}renderPlans()}
+$('plprev').onclick=()=>plWoche(-7);$('plnext').onclick=()=>plWoche(7);
+function renderPlans(){
+  if(Cloud.user)renderMit();
+  $('planbox').hidden=!Cloud.user;if(!Cloud.user)return;
+  $('pltitle').textContent=fmtD(pAb)+' bis '+fmtD(plus(pAb,6));
+  const out=[];let d='';
+  for(const p of plans){
+    if(p.date!==d){d=p.date;const h=mk$('li',{textContent:(d===today()?'Heute, ':'')+WD[new Date(d+'T12:00').getDay()]+' '+fmtD(d)});h.style.cssText='font-weight:700;padding:14px 0 4px;border-color:var(--ink)';out.push(h)}
+    const std=sum((online[p.date.slice(0,7)]||[]).concat(p.date.slice(0,7)===today().slice(0,7)?[]:online[today().slice(0,7)]||[]).filter(e=>!e.deleted&&e.plan_id===p.id).map(e=>({hours:+e.hours})));
+    const t=mk$('div',{},mk$('b',{textContent:p.employee+': '+p.site}),mk$('div',{className:'sub',textContent:[p.time&&p.time+' Uhr',p.task,p.note,std?'✓ '+fh(std)+' Std. gearbeitet':p.date<today()?'nicht gestartet':''].filter(Boolean).join(' · ')}));
+    let arm=false;const del=klein('Löschen',()=>{if(!arm){arm=true;del.textContent='Wirklich?';return}const {updated_at,...x}=p;plDo(()=>upsert('plans',[{...x,deleted:true,ts:Date.now()}]),'Planung gelöscht.',()=>plDo(()=>upsert('plans',[{...x,deleted:false,ts:Date.now()}]),'Planung wiederhergestellt.'))},'del');
+    out.push(zeile(t,klein('Ändern',()=>{pEdit=p;werListe();$('pldate').value=p.date;$('pltime').value=p.time;$('plsite').value=p.site;$('pltask').value=p.task;$('plnote').value=p.note;
+      $('plsave').textContent='Änderung speichern';$('plcancel').hidden=false;msg('plmsg','');$('plform').scrollIntoView({block:'center'})}),del));
+  }
+  $('pllist').replaceChildren(...out);
+  if(!out.length)$('pllist').append(mk$('li',{className:'empty',textContent:'In dieser Woche ist nichts geplant.'}));
+}
+$('pldate').value=today();
+
+// ---------- Datensicherung
+const SIK=PRE+'stundenkonto-chef-sicherung',SIT=['entries','notes','payments','sites','plans','needs'];
+const siLast=()=>{try{return +localStorage.getItem(SIK)||0}catch(e){return 0}};
+function renderSi(){
+  const t=siLast(),alt=t?Math.floor((Date.now()-t)/864e5):null;
+  $('sibox').hidden=!Cloud.user;
+  $('sihint').hidden=!Cloud.user||(t>0&&alt<30);
+  $('sihinttxt').textContent=t?'Die letzte Datensicherung ist '+alt+' Tage alt.':'Auf diesem Gerät wurde noch keine Datensicherung erstellt.';
+  $('silast').textContent=t?'Zuletzt gesichert auf diesem Gerät: '+new Date(t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})+' Uhr.':'';
+}
+const SIG=PRE+'stundenkonto-chef-geaendert',rest0=Cloud.rest;
+Cloud.rest=async(p,o)=>{const r=await rest0(p,o);if(o&&/^(POST|PATCH)$/.test(o.method||''))try{localStorage.setItem(SIG,1)}catch(e){}return r};
+let aktiv=Date.now(),ruhe=0;for(const t of['pointerdown','keydown','input'])addEventListener(t,()=>{aktiv=Date.now()},true);
+function siFrage(){
+  let g=0;try{g=+localStorage.getItem(SIG)||0}catch(e){}
+  if(g&&Cloud.user&&!document.hidden&&Date.now()-aktiv>12e4&&Date.now()>ruhe&&!document.querySelector('dialog[open]')&&matchMedia('(min-width:1080px) and (pointer:fine)').matches)$('sdlg').showModal();
+}
+setInterval(siFrage,15000);
+$('sdlg').onclose=()=>{ruhe=Date.now()+72e5};
+$('sdnein').onclick=()=>$('sdlg').close();$('sdja').onclick=()=>{$('sdlg').close();siMake()};
+async function siMake(){
+  seite('betr');$('sibox').scrollIntoView();$('simake').disabled=$('sihintbtn').disabled=true;msg('simsg','Alle Daten werden geladen …');
+  try{
+    await syncPays();if(paySync)throw new Error(paySync);
+    const d={};for(const t of SIT)d[t]=await Cloud.all(t+'?select=*&order=id.asc');
+    const j={app:'stundenkonto-chef-sicherung',v:1,created:new Date().toISOString(),...d,reports,emp:cfg.emp};
+    const name='Stunden_Chef_Sicherung_'+today()+'.json';
+    download(new Blob([JSON.stringify(j)],{type:'application/json'}),name);
+    try{localStorage.setItem(SIK,Date.now());localStorage.removeItem(SIG)}catch(e){}
+    renderSi();msg('simsg','Gespeichert: '+name+' (unter „Downloads“). '+d.entries.filter(e=>!e.deleted).length+' Einträge, '+d.payments.filter(e=>!e.deleted).length+' Zahlungen.');
+  }catch(e){msg('simsg','Keine Sicherung erstellt. '+(e.net?'Kein Netz.':e.message),true)}
+  finally{$('simake').disabled=$('sihintbtn').disabled=false}
+}
+$('simake').onclick=$('sihintbtn').onclick=siMake;
+$('siload').onclick=()=>$('sifile').click();
+$('sifile').onchange=async ev=>{
+  const f=ev.target.files[0];ev.target.value='';$('siback').hidden=true;if(!f)return;
+  let j;try{j=JSON.parse(await f.text());if(j.app!=='stundenkonto-chef-sicherung'||!SIT.every(t=>Array.isArray(j[t])))throw 0}
+  catch(e){return msg('simsg','Die Datei ist keine Sicherung von „Stunden Chef“.',true)}
+  msg('simsg','Wird verglichen …');
+  try{
+    const weg={},T=[['entries','Einträge'],['payments','Zahlungen'],['sites','Baustellen'],['plans','Planungen']];
+    for(const [t] of T){
+      const da=new Map((await Cloud.all(t+'?select=*&order=id.asc')).map(r=>[r.id,r]));
+      weg[t]=j[t].filter(r=>!r.deleted&&(!da.has(r.id)||da.get(r.id).deleted)).map(r=>({...r,alt:+(da.get(r.id)||r).ts}));
+    }
+    const kw=Object.keys(j.emp||{}).filter(n=>!cfg.emp[n]),n=T.reduce((a,[t])=>a+weg[t].length,0)+kw.length;
+    const vom='Sicherung vom '+new Date(j.created).toLocaleDateString('de-DE')+': ';
+    if(!n)return msg('simsg',vom+'Es fehlt nichts, alles ist noch da.');
+    msg('simsg',vom+[...T.filter(([t])=>weg[t].length).map(([t,x])=>weg[t].length+' '+x),...(kw.length?['Kontowerte für '+kw.join(', ')]:[])].join(', ')+' fehlen heute oder wurden gelöscht.'
+      +(weg.entries.length?' Einträge: '+weg.entries.slice(0,8).map(e=>e.employee+' '+fmtD(e.date)+' '+fh(+e.hours)+' Std.').join('; ')+(weg.entries.length>8?' …':'')+'.':''));
+    let arm=false;const b=$('siback');b.hidden=false;b.textContent='Fehlendes zurückholen';
+    b.onclick=async()=>{
+      if(!arm){arm=true;b.textContent='Wirklich zurückholen?';return}
+      b.disabled=true;msg('simsg','Wird zurückgeholt …');
+      try{
+        for(const [t] of T)for(let i=0;i<weg[t].length;i+=100)await upsert(t,weg[t].slice(i,i+100).map(({updated_at,alt,...r})=>({...r,ts:Math.max(Date.now(),alt+1)})));
+        for(const k of kw)cfg.emp[k]=j.emp[k];save();
+        online={};b.hidden=true;await load([$('month').value,$('day').value.slice(0,7)]);await yearLoad();await kontoLoad();await billLoad();
+        msg('simsg',n+' zurückgeholt.');
+      }catch(e){msg('simsg','Nicht alles zurückgeholt: '+(e.net?'Kein Netz.':e.message)+' Du kannst es gefahrlos nochmal versuchen.',true)}
+      finally{b.disabled=false}
+    };
+  }catch(e){msg('simsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+};
+const renderMit=Neu.bedarf($('mit'),{
+  get:()=>needs,sites:chefSites,name:()=>'Chef',darf:()=>true,
+  add:async l=>{await upsert('needs',l);await loadNeeds()},
+  set:async(r,f)=>{await Cloud.rest('needs?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({...f,ts:Date.now()})});await loadNeeds()}
+});
+Neu.wahl($('esite'),chefSites);Neu.wahl($('plsite'),chefSites);
+
 // ---------- Online
 const tf=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
 const nextMonth=m=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,mm,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
@@ -849,6 +1350,7 @@ async function load(ms){
     const open=await Cloud.all('notes?select=*&deleted=eq.false&done=eq.false&order=date.asc');
     const ofDay=await Cloud.all('notes?select=*&deleted=eq.false&date=eq.'+$('day').value);
     const byId=new Map();for(const n of [...open,...ofDay])byId.set(n.id,n);notes=[...byId.values()];
+    await loadLists();
     msg('onmsg','Stand: '+tf.format(new Date())+' Uhr');
   }catch(e){
     if(e.auth){showOnline();return}
@@ -888,17 +1390,21 @@ function renderNotes(){
     const b=document.createElement('button');b.type='button';b.textContent=n.done?'Wieder öffnen':'Erledigt';if(!n.done)b.className='go';
     b.onclick=async()=>{
       b.disabled=true;
-      try{await Cloud.rest('notes?id=eq.'+encodeURIComponent(n.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({done:!n.done})});n.done=!n.done;renderNotes()}
+      try{await Cloud.rest('notes?id=eq.'+encodeURIComponent(n.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({done:!n.done})});n.done=!n.done;renderNotes();
+        if(n.done)Neu.toast('Notiz erledigt.',async()=>{
+          try{await Cloud.rest('notes?id=eq.'+encodeURIComponent(n.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({done:false})});n.done=false;renderNotes()}
+          catch(e){Neu.toast(e.net?'Kein Netz, bitte später nochmal.':e.message)}})}
       catch(e){msg('onmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true);b.disabled=false}
     };
-    li.append(t,b);ul.append(li);
+    const bx=document.createElement('span');bx.style.flex='none';bx.append(b);li.append(t,bx);ul.append(li);
   }
 }
+const seite=Neu.seiten(PRE+'stundenkonto-chef-seite',t=>{$('monbar').hidden=!['std','lohn','abr'].includes(t)});
 function showOnline(){
-  $('online').hidden=!Cloud.on;
-  if(!Cloud.on){$('impbox').open=true;return}
-  $('loginbox').hidden=!!Cloud.user;$('todaybox').hidden=!Cloud.user;
-  if(Cloud.user)load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user){yearLoad();kontoLoad();billLoad()}});
+  document.body.classList.toggle('drin',!!Cloud.user);$('loginbox').hidden=!!Cloud.user;
+  if(!Cloud.user)return;
+  $('ktoinfo').textContent='Angemeldet als '+Cloud.user.email+'.';
+  load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user){yearLoad();kontoLoad();billLoad()}});
 }
 $('lform').onsubmit=async ev=>{
   ev.preventDefault();
@@ -911,7 +1417,26 @@ $('forgot').onclick=async()=>{
   try{await Cloud.recover(m,location.origin+location.pathname.replace(/chef\.html$/,''));msg('lmsg','Mail an '+m+' ist unterwegs. Der Link öffnet die App, dort legst du das neue Passwort fest.')}
   catch(e){msg('lmsg',e.message,true)}
 };
-$('logout').onclick=()=>{Cloud.logout();online={};render();showOnline()};
+let abArm=false;
+$('logout').onclick=()=>{
+  const n=Object.values(pays).filter(p=>p.dirty).length;
+  if(n&&!abArm){abArm=true;$('logout').textContent='Trotzdem abmelden?';$('ktoinfo').textContent=n+(n===1?' Zahlung ist':' Zahlungen sind')+' noch nicht übertragen und bisher nur auf diesem Gerät gespeichert.';return}
+  Cloud.logout();try{sessionStorage.setItem('stundenkonto-ab',1)}catch(e){}location.reload(); // Neustart: nichts bleibt auf dem Bildschirm
+};
+try{if(sessionStorage.getItem('stundenkonto-ab')){sessionStorage.removeItem('stundenkonto-ab');if(!Cloud.user)msg('lmsg','Du bist abgemeldet.')}}catch(e){}
+$('pwbtn').onclick=()=>{$('pw1').value=$('pw2').value='';msg('pwmsg','');$('pwdlg').showModal()};
+$('pwcancel').onclick=()=>$('pwdlg').close();
+$('pwform').onsubmit=async ev=>{
+  ev.preventDefault();const a=$('pw1').value;
+  if(a.length<8)return msg('pwmsg','Das Passwort braucht mindestens 8 Zeichen.',true);
+  if(a!==$('pw2').value)return msg('pwmsg','Die beiden Passwörter sind nicht gleich.',true);
+  $('pwsave').disabled=true;msg('pwmsg','Wird gespeichert …');
+  try{await Cloud.changePassword(a);$('pw1').value=$('pw2').value='';$('pwdlg').close();Neu.toast('Neues Passwort gespeichert.')}
+  catch(e){msg('pwmsg',e.message,true)}
+  finally{$('pwsave').disabled=false}
+};
+const monSchritt=n=>{const [y,m]=$('month').value.split('-').map(Number),d=new Date(y,m-1+n,1);$('month').value=d.getFullYear()+'-'+pad(d.getMonth()+1);$('month').onchange()};
+$('mprev').onclick=()=>monSchritt(-1);$('mnext').onclick=()=>monSchritt(1);
 $('reload').onclick=()=>load([$('month').value,$('day').value.slice(0,7)]).then(()=>{if(Cloud.user){yearLoad();kontoLoad(true);billLoad(true)}});
 $('day').onchange=()=>{if(!$('day').value)$('day').value=today();load([$('day').value.slice(0,7)])};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Cloud.user)load([$('month').value,$('day').value.slice(0,7)])});
@@ -920,7 +1445,8 @@ $('month').value=today().slice(0,7);
 $('day').value=today();
 $('bsort').value=cfg.bsort;$('asort').value=cfg.asort;billMonth();
 payReset();render();kontoForm();if(!Cloud.user)kontoLoad();showOnline();
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+Neu.neues('chef',PRE+'stundenkonto-chef-neues',$('neues'));
+Neu.frisch();
 }
 </script>
 </body>
