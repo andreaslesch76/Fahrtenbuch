@@ -34,7 +34,9 @@ input[data-wahl]{cursor:pointer}
     input.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open()}});
   }
   // ---------- Was ist neu?  (neueste zuerst; nur: 'chef' oder 'ma')
-  const LISTE=[{nr:2,datum:'30.12.2026',punkte:[
+  const LISTE=[{nr:3,datum:'30.12.2026',punkte:[
+    {t:'Rechnungsentwurf in Lexware',x:'Am PC überträgst du unter „Abrechnen“ die offenen Stunden einer Baustelle als Entwurf nach Lexware. Verschickt wird nichts.',nur:'chef'}]},
+  {nr:2,datum:'30.12.2026',punkte:[
     {t:'Neue Seiten',x:'Die App hat jetzt ein Menü: am PC links, am Handy unten.'},
     {t:'Abmelden',x:'„Abmelden“ und „Passwort ändern“ findest du unter „Betrieb“ bei „Mein Konto“.',nur:'chef'},
     {t:'Abmelden',x:'„Abmelden“ und „Passwort ändern“ findest du unter „Konto“.',nur:'ma'},

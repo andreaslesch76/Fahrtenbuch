@@ -73,3 +73,5 @@ nav button[aria-current=page]{background:var(--bg);box-shadow:inset 5px 0 var(--
 #loginbox{max-width:560px}
 #toast{left:242px;bottom:24px}
 }
+/* Uebertragung zu Lexware nur am PC */
+@media (max-width:899px),(hover:none){#blex{display:none}}

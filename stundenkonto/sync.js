@@ -72,5 +72,16 @@ window.Cloud=(()=>{
     take({access_token:at,refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600,user:u});
     return {type:h.get('type'),user:s.user};
   }
-  return {on,get user(){return s&&s.user},login,logout,rest,all,changePassword,recover,fromLink};
+  // Aufruf einer Supabase-Funktion (z. B. Lexware)
+  async function fn(name,body,retry=true){
+    const t=await token();
+    let r;
+    try{r=await fetch(url+'/functions/v1/'+name,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(body)})}
+    catch(e){throw err('Keine Verbindung zum Server.',{net:true})}
+    if(r.status===401&&retry){await token(true);return fn(name,body,false)}
+    const j=await r.json().catch(()=>null);
+    if(!r.ok)throw err(j&&j.message||('Fehler '+r.status),{status:r.status});
+    return j;
+  }
+  return {on,fn,get user(){return s&&s.user},login,logout,rest,all,changePassword,recover,fromLink};
 })();

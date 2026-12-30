@@ -32,7 +32,7 @@ td.neg{color:var(--err)}
 <body data-app="chef">
 <header>
   <h1>Stunden Chef</h1>
-  <div class="sub"><span class="fassung" title="Installierte Fassung">v5</span></div>
+  <div class="sub"><span class="fassung" title="Installierte Fassung">v6</span></div>
 </header>
 <nav aria-label="Menü"><div><button type="button" data-t="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Übersicht</button><button type="button" data-t="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Planung</button><button type="button" data-t="std"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Stunden</button><button type="button" data-t="lohn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 11h6M7 13.500h5"/></svg>Lohn</button><button type="button" data-t="abr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Abrechnen</button><button type="button" data-t="betr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M8 21v-8h8v8M8 17h8"/></svg>Betrieb</button></div></nav>
 <main>
@@ -273,6 +273,7 @@ td.neg{color:var(--err)}
     <div class="row" style="margin-top:12px">
       <button type="button" class="go" id="bpdf">Für Rechnung als PDF</button>
       <button type="button" id="bcsv">Für Rechnung als CSV</button>
+      <button type="button" id="blex" hidden>Rechnungsentwurf in Lexware</button>
     </div>
     <div class="row" style="margin-top:10px">
       <button type="button" id="bmark">Als abgerechnet markieren</button>
@@ -373,6 +374,44 @@ td.neg{color:var(--err)}
   <h3>Alle Tage</h3>
   <ul id="bdl"></ul>
 </dialog>
+<dialog id="lxdlg" style="max-width:560px" aria-labelledby="lxtitel">
+  <form id="lxform" novalidate autocomplete="off">
+    <h2 class="full" id="lxtitel" style="margin:0">Rechnungsentwurf in Lexware</h2>
+    <label class="full">Baustelle
+      <select id="lxsite"></select>
+    </label>
+    <div class="full">
+      <label>Kunde in Lexware
+        <input type="search" id="lxkunde" placeholder="Mindestens 3 Buchstaben eintippen">
+      </label>
+      <ul id="lxkl" style="max-height:240px;overflow:auto"></ul>
+    </div>
+    <label class="full">Stundensatz netto (€)
+      <input type="text" id="lxsatz" inputmode="decimal" placeholder="z. B. 55,00">
+    </label>
+    <label class="full">Text unter der Position
+      <textarea id="lxtext" rows="4" maxlength="2000"></textarea>
+    </label>
+    <p class="full" id="lxsumme" style="margin:0;font-weight:700"></p>
+    <p class="full note" style="margin:0">Übertragen werden nur offene Stunden. In Lexware entsteht ein Entwurf, verschickt wird nichts.</p>
+    <p class="msg full" id="lxmsg" role="status"></p>
+    <div class="row">
+      <button type="submit" class="go" id="lxgo">Entwurf anlegen</button>
+      <button type="button" id="lxzu">Abbrechen</button>
+    </div>
+  </form>
+  <div id="lxfertig" hidden>
+    <h2 style="margin:0 0 12px">Entwurf ist in Lexware</h2>
+    <p id="lxftext"></p>
+    <p>Prüfe ihn dort, ergänze Material und stelle die Rechnung selbst fertig. Damit nichts doppelt berechnet wird, markiere die Stunden als abgerechnet.</p>
+    <p class="msg" id="lxfmsg" role="status"></p>
+    <div class="row">
+      <a id="lxlink" target="_blank" rel="noopener">In Lexware öffnen</a>
+      <button type="button" id="lxmark">Als abgerechnet markieren</button>
+      <button type="button" id="lxfzu">Schließen</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="edlg" style="max-width:560px">
   <form id="eform" novalidate autocomplete="off">
     <h2 class="full" style="margin:0">Eintrag ändern</h2>
@@ -450,7 +489,7 @@ const msg=(id,t,e)=>{const el=$(id);el.textContent=t;el.className='msg'+(e?' e':
 let reports={}; // "Name|YYYY-MM" -> {employee,month,created,entries:[]}
 try{reports=JSON.parse(localStorage.getItem(LS)||'{}').reports||{}}catch(e){}
 // Standardwerte (auf jedem Gerät vorbelegt, unter Einstellungen änderbar)
-let cfg={tap:0,taxmail:DEMO?'test@example.com':'i.alberts@stb-bischof.de',firm:DEMO?'Testbetrieb':'Montagebau Lesch',bsort:'tap',asort:'day',emp:{}}; // emp: Name -> {fest,rate,start,carry,pers}
+let cfg={lex:{},tap:0,taxmail:DEMO?'test@example.com':'i.alberts@stb-bischof.de',firm:DEMO?'Testbetrieb':'Montagebau Lesch',bsort:'tap',asort:'day',emp:{}}; // emp: Name -> {fest,rate,start,carry,pers}
 try{const c=JSON.parse(localStorage.getItem(LS)||'{}').cfg||{};for(const k in cfg)if(c[k])cfg[k]=c[k];if(!cfg.tap){cfg.tap=1;cfg.bsort='tap'}}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify({reports,cfg}))}catch(e){}};
 
@@ -647,6 +686,64 @@ async function bill(id,done){
     msg('bmsg',(done?'Als abgerechnet markiert: ':'Wieder offen: ')+fh(sum(l))+' Std.'+(rest?' '+rest+' Einträge aus Mail-Berichten lassen sich nicht markieren.':''))}
   catch(e){render();msg('bmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
 }
+// ---------- Rechnungsentwurf in Lexware
+const lEur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n);
+let lk=null,lsuch=0,lzeit=0,lweg=[]; // gewählter Kunde, Nummer der letzten Suche, Wartezeit, übertragene Einträge
+const lOffen=()=>billRows().filter(e=>!e.billed&&siteKey(e)===$('lxsite').value);
+$('blex').hidden=!(DEMO||(window.STUNDEN_CONFIG||{}).lexware);
+function lStand(){
+  const h=Math.round(sum(lOffen())*100)/100,s=parseNum($('lxsatz').value),n=Math.round(h*(s||0)*100)/100;
+  $('lxsumme').textContent=fh(h)+' Std.'+(s>0?' × '+lEur(s)+' = '+lEur(n)+' netto, '+lEur(Math.round(n*119)/100)+' mit 19 % USt.':'');
+}
+function lWahl(k){lk=k;$('lxkunde').value=k?k.name:'';$('lxkl').replaceChildren()}
+function lSite(){
+  const l=lOffen(),t=[...new Set(l.map(e=>(e.task||'').trim()).filter(Boolean))];
+  $('lxtext').value=l.length?[siteName(l[0])+', '+spanne(l),t.join(', ')].filter(Boolean).join('\n'):'';
+  lWahl(((cfg.lex||{}).kunden||{})[$('lxsite').value]||null);lStand();msg('lxmsg','');
+}
+$('blex').onclick=()=>{
+  if(!Cloud.user)return msg('bmsg','Bitte zuerst anmelden.',true);
+  const g=bySite(billRows().filter(e=>!e.billed));
+  const da=$('bsite').value;
+  if(!g.length||(da&&!g.some(s=>s.key===da)))return msg('bmsg','In diesem Zeitraum gibt es keine offenen Stunden.',true);
+  $('lxsite').replaceChildren(...(da?[]:[Neu.el('option',{value:'',textContent:'Bitte wählen'})]),...g.map(s=>Neu.el('option',{value:s.key,textContent:s.name+' ('+fh(sum(s.list))+' Std. offen)'})));
+  $('lxsite').value=da||'';$('lxsatz').value=cfg.lex.satz?fh2(cfg.lex.satz):'';
+  $('lxform').hidden=false;$('lxfertig').hidden=true;$('lxgo').disabled=false;msg('bmsg','');lSite();$('lxdlg').showModal();
+};
+$('lxsite').onchange=lSite;$('lxsatz').oninput=()=>{lStand();msg('lxmsg','')};
+$('lxzu').onclick=$('lxfzu').onclick=()=>$('lxdlg').close();
+$('lxkunde').oninput=()=>{
+  lk=null;clearTimeout(lzeit);const nr=++lsuch,q=$('lxkunde').value.trim();$('lxkl').replaceChildren();msg('lxmsg','');
+  if(q.length<3)return;
+  lzeit=setTimeout(async()=>{
+    try{
+      const l=await Cloud.fn('lexware',{aktion:'kontakte',suche:q});if(nr!==lsuch)return;
+      $('lxkl').replaceChildren(...l.map(k=>punkt(k.name,k.nummer?'Nr. '+k.nummer:'',[k.ort],false,()=>{lsuch++;lWahl(k)})));
+      if(!l.length)$('lxkl').append(Neu.el('li',{className:'empty',textContent:'Kein Kunde gefunden. Neue Kunden zuerst in Lexware anlegen.'}));
+    }catch(e){if(nr===lsuch)msg('lxmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+  },600);
+};
+$('lxform').onsubmit=async ev=>{
+  ev.preventDefault();if($('lxgo').disabled)return;
+  const l=lOffen(),satz=parseNum($('lxsatz').value),key=$('lxsite').value;
+  if(!key||!l.length)return msg('lxmsg','Bitte die Baustelle wählen.',true);
+  if(!lk)return msg('lxmsg','Bitte den Kunden suchen und antippen.',true);
+  if(!satz||satz<=0||satz>=1000)return msg('lxmsg','Bitte den Stundensatz eintragen, z. B. 55.',true);
+  const d=l.map(e=>e.date).sort(),h=Math.round(sum(l)*100)/100;
+  $('lxgo').disabled=true;msg('lxmsg','Entwurf wird angelegt …');
+  try{
+    const r=await Cloud.fn('lexware',{aktion:'entwurf',kunde:lk.id,stunden:h,satz,von:d[0],bis:d[d.length-1],text:$('lxtext').value.trim()});
+    cfg.lex={satz,kunden:{...(cfg.lex.kunden||{}),[key]:{id:lk.id,name:lk.name}}};save();
+    lweg=l.filter(canEdit);$('lxftext').textContent=siteName(l[0])+': '+fh(h)+' Std. × '+lEur(satz)+' für '+lk.name+'.';
+    $('lxlink').hidden=!r.link;if(r.link)$('lxlink').href=r.link;
+    $('lxmark').hidden=!lweg.length;$('lxmark').disabled=false;msg('lxfmsg','');$('lxform').hidden=true;$('lxfertig').hidden=false;
+  }catch(e){$('lxgo').disabled=false;msg('lxmsg',e.net?'Die Verbindung ist abgebrochen. Bitte erst in Lexware nachsehen, ob der Entwurf schon da ist.':e.message,true)}
+};
+$('lxmark').onclick=async()=>{
+  $('lxmark').disabled=true;
+  try{await patchEntries(lweg.map(e=>e.id),{billed:today()});render();$('lxmark').hidden=true;msg('lxfmsg','Als abgerechnet markiert: '+fh(sum(lweg))+' Std.')}
+  catch(e){$('lxmark').disabled=false;msg('lxfmsg',e.net?'Kein Netz, bitte später nochmal.':e.message,true)}
+};
 $('bmark').onclick=()=>bill('bmark',true);
 $('bundo').onclick=()=>bill('bundo',false);
 $('bstate').onchange=()=>{renderBill();msg('bmsg','')};
