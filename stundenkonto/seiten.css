@@ -81,4 +81,4 @@ nav button[aria-current=page]{background:var(--bg);box-shadow:inset 5px 0 var(--
 #lxtage label>b{white-space:nowrap}
 #lxtage .lxt{display:block;font-weight:400;color:var(--mute)}
 /* Uebertragung zu Lexware nur am PC */
-@media (max-width:899px),(hover:none){#blex{display:none}}
+@media (max-width:899px),(hover:none){#blex,#bdlex{display:none}}

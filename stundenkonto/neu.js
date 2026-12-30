@@ -34,7 +34,9 @@ input[data-wahl]{cursor:pointer}
     input.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open()}});
   }
   // ---------- Was ist neu?  (neueste zuerst; nur: 'chef' oder 'ma')
-  const LISTE=[{nr:5,datum:'30.12.2026',punkte:[
+  const LISTE=[{nr:6,datum:'30.12.2026',punkte:[
+    {t:'Tage „In Rechnung“',x:'Im Fenster der Baustelle kreuzt du links die Tage an, die du nach Stunden abrechnest. PDF, CSV und Lexware nehmen dann nur diese.',nur:'chef'}]},
+  {nr:5,datum:'30.12.2026',punkte:[
     {t:'Tage für Lexware ankreuzen',x:'Beim Rechnungsentwurf kreuzt du an, welche offenen Tage übertragen werden.',nur:'chef'}]},
   {nr:4,datum:'30.12.2026',punkte:[
     {t:'Einzelne Tage abrechnen',x:'Tippe unter „Abrechnen“ auf eine Baustelle. Bei jedem Tag kannst du das Häkchen „Abgerechnet“ setzen, zum Beispiel für früher berechnete Stunden oder Festpreise.',nur:'chef'}]},
